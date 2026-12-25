@@ -16,7 +16,9 @@ import dev.matheuscruz.infra.ai.data.SimpleMessage;
 import dev.matheuscruz.infra.outbox.OutboxMessage;
 import dev.matheuscruz.infra.outbox.OutboxMessageRepository;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.smallrye.reactive.messaging.annotations.Blocking;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.control.ActivateRequestContext;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -50,6 +52,8 @@ public class SQS {
     }
 
     @Incoming("whatsapp-incoming")
+    @Blocking
+    @ActivateRequestContext
     public CompletionStage<Void> receiveMessages(Message<String> message) {
         String body = message.getPayload();
         IncomingMessage incomingMessage = parseIncomingMessage(body);
