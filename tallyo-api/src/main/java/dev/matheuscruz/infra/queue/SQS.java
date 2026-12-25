@@ -7,6 +7,7 @@ import dev.matheuscruz.domain.Record;
 import dev.matheuscruz.domain.RecordRepository;
 import dev.matheuscruz.domain.User;
 import dev.matheuscruz.domain.UserRepository;
+import dev.matheuscruz.infra.ai.AiUserContext;
 import dev.matheuscruz.infra.ai.TextAiService;
 import dev.matheuscruz.infra.ai.data.AiOperations;
 import dev.matheuscruz.infra.ai.data.AllRecognizedOperations;
@@ -34,13 +35,14 @@ public class SQS {
     final RecordRepository recordRepository;
     final UserRepository userRepository;
     final OutboxMessageRepository outboxMessageRepository;
+    final AiUserContext aiUserContext;
     final String recognizedQueueUrl;
     final Logger logger = Logger.getLogger(SQS.class);
 
     private static final ObjectReader INCOMING_MESSAGE_READER = new ObjectMapper().readerFor(IncomingMessage.class);
 
     public SQS(ObjectMapper objectMapper, TextAiService aiService, RecordRepository recordRepository,
-            UserRepository userRepository, OutboxMessageRepository outboxMessageRepository,
+            UserRepository userRepository, OutboxMessageRepository outboxMessageRepository, AiUserContext aiUserContext,
             @ConfigProperty(name = "whatsapp.recognized-message.queue-url") String recognizedQueueUrl) {
 
         this.objectMapper = objectMapper;
@@ -48,6 +50,7 @@ public class SQS {
         this.recordRepository = recordRepository;
         this.userRepository = userRepository;
         this.outboxMessageRepository = outboxMessageRepository;
+        this.aiUserContext = aiUserContext;
         this.recognizedQueueUrl = recognizedQueueUrl;
     }
 
@@ -79,7 +82,8 @@ public class SQS {
     }
 
     private void handleUserMessage(User user, IncomingMessage message) {
-        AllRecognizedOperations allRecognizedOperations = aiService.handleMessage(message.messageBody(), user.getId());
+        aiUserContext.setUserId(user.getId());
+        AllRecognizedOperations allRecognizedOperations = aiService.handleMessage(message.messageBody());
 
         for (RecognizedOperation recognizedOperation : allRecognizedOperations.all()) {
             switch (recognizedOperation.operation()) {
