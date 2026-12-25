@@ -21,3 +21,7 @@ output "landing_page_cloudfront_distribution_id" {
 output "landing_page_url" {
   value = "https://${var.landing_page_domain}"
 }
+
+output "landing_page_deployer_role_arn" {
+  value = aws_iam_role.landing_page_deployer.arn
+}

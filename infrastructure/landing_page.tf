@@ -144,10 +144,38 @@ resource "aws_route53_record" "landing_page_ipv6" {
   }
 }
 
-# GitHub Actions deployer (access key is created outside Terraform to keep it out of the state)
-resource "aws_iam_user" "landing_page_deployer" {
-  name          = var.landing_page_deployer_name
-  force_destroy = true
+# GitHub Actions deployer: assumed through OIDC, so no long-lived access key exists
+# The provider is shared by the whole AWS account and is not managed here
+data "aws_iam_openid_connect_provider" "github_actions" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+data "aws_iam_policy_document" "landing_page_deployer_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [data.aws_iam_openid_connect_provider.github_actions.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["${var.github_oidc_subject_prefix}:ref:refs/heads/main"]
+    }
+  }
+}
+
+resource "aws_iam_role" "landing_page_deployer" {
+  name               = var.landing_page_deployer_name
+  assume_role_policy = data.aws_iam_policy_document.landing_page_deployer_trust.json
 }
 
 resource "aws_iam_policy" "landing_page_deploy_policy" {
@@ -170,7 +198,7 @@ resource "aws_iam_policy" "landing_page_deploy_policy" {
   })
 }
 
-resource "aws_iam_user_policy_attachment" "attach_landing_page_deploy_policy" {
-  user       = aws_iam_user.landing_page_deployer.name
+resource "aws_iam_role_policy_attachment" "attach_landing_page_deploy_policy" {
+  role       = aws_iam_role.landing_page_deployer.name
   policy_arn = aws_iam_policy.landing_page_deploy_policy.arn
 }

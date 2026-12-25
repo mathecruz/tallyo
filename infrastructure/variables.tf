@@ -37,3 +37,10 @@ variable "landing_page_deployer_name" {
   type    = string
   default = "tallyo-landing-page-gh-actions"
 }
+
+# The repository uses immutable OIDC subjects (owner and repository IDs included). Check it with:
+# gh api repos/mathecruz/tallyo/actions/oidc/customization/sub
+variable "github_oidc_subject_prefix" {
+  type    = string
+  default = "repo:mathecruz@56329339/tallyo@985980254"
+}

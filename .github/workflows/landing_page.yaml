@@ -5,6 +5,10 @@ on:
       - main
     paths:
       - site/index.html
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   publish-landing-page:
     name: Publish Landing Page
@@ -12,13 +16,12 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@main
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          aws-access-key-id: ${{ secrets.LANDING_PAGE_AWS_ACCESS_KEY }}
-          aws-secret-access-key: ${{ secrets.LANDING_PAGE_AWS_SECRET_KEY }}
+          role-to-assume: ${{ vars.LANDING_PAGE_AWS_ROLE_ARN }}
           aws-region: sa-east-1
 
       - name: Sync Landing Page to S3

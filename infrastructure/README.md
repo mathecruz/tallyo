@@ -5,7 +5,7 @@ Terraform for the tallyo AWS resources (account `555411961606`, region `sa-east-
 | File | Resources |
 |---|---|
 | `main.tf` | App assets bucket, SQS FIFO queues, IAM users and policies for `tallyo-api` and `whatsapp` |
-| `landing_page.tf` | Landing page at `tallyo.platformoon.com`: S3 website bucket, ACM certificate (us-east-1), CloudFront, Route53 records, GitHub Actions deployer user |
+| `landing_page.tf` | Landing page at `tallyo.platformoon.com`: S3 website bucket, ACM certificate (us-east-1), CloudFront, Route53 records, GitHub Actions deployer role (OIDC) |
 | `outputs.tf` | Queue URLs, bucket names, CloudFront distribution ID |
 
 ## Usage
@@ -27,5 +27,10 @@ State lives in the `tallyo-platformoon-tfstate` S3 bucket (versioned, encrypted,
 
 Access keys for the IAM users are not managed by Terraform, so they never end up in the state. Create them with `aws iam create-access-key --user-name <user>` and store them where they are used:
 
-- `tallyo-landing-page-gh-actions` → GitHub secrets `LANDING_PAGE_AWS_ACCESS_KEY` / `LANDING_PAGE_AWS_SECRET_KEY`
 - `tallyo-api-app` / `tallyo-whatsapp-app` → the services' AWS credentials, with the queue URLs from `terraform output`
+
+The landing page workflow has no access key: it assumes the `tallyo-landing-page-gh-actions` role through GitHub OIDC, only from `main`. Its ARN goes in a GitHub Actions variable:
+
+```bash
+gh variable set LANDING_PAGE_AWS_ROLE_ARN --body "$(terraform output -raw landing_page_deployer_role_arn)"
+```

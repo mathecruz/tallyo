@@ -10,6 +10,9 @@ on:
         description: Whether WhatsApp paths changed
         value: ${{ jobs.changes.outputs.whatsapp }}
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     name: Detect changed paths
@@ -19,11 +22,11 @@ jobs:
       whatsapp: ${{ steps.filter.outputs.whatsapp }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Filter paths
         id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         with:
           filters: |
             api:
