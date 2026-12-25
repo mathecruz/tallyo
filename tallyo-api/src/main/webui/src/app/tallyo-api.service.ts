@@ -61,7 +61,11 @@ export class TallyoApiService {
     return this.httpClient.get(`/api/users/${user.id}`);
   }
 
-  updateRecord(id: number, record: UpdateRecord) {
+  createRecord(record: RecordData) {
+    return this.httpClient.post('/api/records', record);
+  }
+
+  updateRecord(id: number, record: RecordData) {
     return this.httpClient.put(`/api/records/${id}`, record);
   }
 
@@ -114,7 +118,7 @@ export interface RecordResponseItem {
   transactionDate: string;
 }
 
-export interface UpdateRecord {
+export interface RecordData {
   amount: number;
   description: string;
   transaction: Transaction;

@@ -7,7 +7,11 @@
 } @else if (!store.data()) {
   <p class="lead" role="status">Carregando seus lançamentos…</p>
 } @else if (empty()) {
-  <h1>Sua calçada ainda está vazia</h1>
+  <div class="title">
+    <h1 id="records-title" tabindex="-1">Sua calçada ainda está vazia</h1>
+    <ng-container [ngTemplateOutlet]="addButton" />
+  </div>
+  <ng-container [ngTemplateOutlet]="addForm" />
   <p class="lead">
     Conte um gasto pelo WhatsApp, como “mercado 45,90”. Vale texto, áudio ou
     foto do comprovante. Ele aparece aqui em seguida.
@@ -24,7 +28,9 @@
         Ver todos
       </button>
     }
+    <ng-container [ngTemplateOutlet]="addButton" />
   </div>
+  <ng-container [ngTemplateOutlet]="addForm" />
 
   <div [class.stale]="store.loading()" [attr.aria-busy]="store.loading()">
     @for (day of days(); track day.name) {
@@ -144,3 +150,18 @@
     }
   </footer>
 }
+
+<ng-template #addButton>
+  @if (!adding()) {
+    <button type="button" class="button small add" (click)="add()">
+      <i class="pi pi-plus" aria-hidden="true"></i>
+      Adicionar
+    </button>
+  }
+</ng-template>
+
+<ng-template #addForm>
+  @if (adding()) {
+    <app-record-form class="new" (saved)="added()" (cancelled)="cancelAdd()" />
+  }
+</ng-template>

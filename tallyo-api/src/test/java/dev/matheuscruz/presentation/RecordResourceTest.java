@@ -9,6 +9,7 @@ import dev.matheuscruz.domain.CategoryTotal;
 import dev.matheuscruz.domain.Record;
 import dev.matheuscruz.domain.RecordRepository;
 import dev.matheuscruz.domain.Transactions;
+import dev.matheuscruz.presentation.data.CreateRecordRequest;
 import dev.matheuscruz.presentation.data.PageRecord;
 import dev.matheuscruz.presentation.data.RecordItemResponse;
 import dev.matheuscruz.presentation.data.UpdateRecordRequest;
@@ -177,6 +178,51 @@ public class RecordResourceTest {
         assertThat(response.items()).extracting(RecordItemResponse::description).containsExactly("Energy", "Rent");
         assertThat(response.totalRecords()).isEqualTo(2);
         assertThat(response.totalExpenses()).isEqualByComparingTo("530");
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should create the record for the signed-in user when valid CreateRecordRequest is provided")
+    void should_createRecordForSignedInUser_when_validCreateRecordRequestIsProvided() {
+        var request = new CreateRecordRequest(new BigDecimal("45.90"), "Feira", Transactions.OUT, Categories.COMFORT,
+                LocalDate.of(2025, 1, 15));
+
+        given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(201);
+
+        Record created = QuarkusTransaction.requiringNew().call(() -> recordRepository.listAll()).getFirst();
+        assertThat(created.getUserId()).isEqualTo(USER_ID);
+        assertThat(created.getAmount()).isEqualByComparingTo("45.90");
+        assertThat(created.getDescription()).isEqualTo("Feira");
+        assertThat(created.getCategory()).isEqualTo(Categories.COMFORT);
+        assertThat(created.getTransactionDate()).isEqualTo(LocalDate.of(2025, 1, 15));
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should use today and no category when income has only the required fields")
+    void should_useTodayAndNoCategory_when_incomeHasOnlyRequiredFields() {
+        var request = new CreateRecordRequest(new BigDecimal("1000.00"), "Salário", Transactions.IN, null, null);
+
+        given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(201);
+
+        Record created = QuarkusTransaction.requiringNew().call(() -> recordRepository.listAll()).getFirst();
+        assertThat(created.getCategory()).isEqualTo(Categories.NONE);
+        assertThat(created.getTransactionDate()).isEqualTo(LocalDate.now(Record.ZONE));
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return Bad Request when amount is missing on creation")
+    void should_returnBadRequest_when_amountIsMissingOnCreation() {
+        var request = new CreateRecordRequest(null, "Feira", Transactions.OUT, Categories.COMFORT, null);
+
+        given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(400);
     }
 
     private PageRecord getRecords(String filter) {

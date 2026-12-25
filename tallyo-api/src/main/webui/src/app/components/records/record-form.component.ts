@@ -30,7 +30,7 @@ export class RecordFormComponent {
   private readonly api = inject(TallyoApiService);
   private readonly toast = inject(ToastService);
 
-  record = input.required<RecordResponseItem>();
+  record = input<RecordResponseItem | null>(null);
   saved = output<void>();
   cancelled = output<void>();
 
@@ -42,13 +42,16 @@ export class RecordFormComponent {
   form = inject(FormBuilder).nonNullable.group({
     description: ['', [Validators.required, Validators.pattern(/\S/)]],
     amount: [null as number | null, [Validators.required, Validators.min(0)]],
-    transactionDate: ['', Validators.required],
+    transactionDate: [today(), Validators.required],
     transaction: ['OUT' as Transaction],
     category: ['GENERAL' as Category],
   });
 
   ngOnInit() {
     const record = this.record();
+    if (!record) {
+      return;
+    }
     this.form.setValue({
       description: record.description,
       amount: record.amount,
@@ -69,26 +72,38 @@ export class RecordFormComponent {
       return;
     }
     const { amount, description, category, ...rest } = this.form.getRawValue();
+    const data = {
+      ...rest,
+      amount: amount!,
+      description: description.trim(),
+      category: rest.transaction === 'IN' ? null : category,
+    };
+    const record = this.record();
     this.saving.set(true);
-    this.api
-      .updateRecord(this.record().id, {
-        ...rest,
-        amount: amount!,
-        description: description.trim(),
-        category: rest.transaction === 'IN' ? null : category,
-      })
-      .subscribe({
-        next: () => {
-          this.toast.success('Lançamento salvo');
-          this.saved.emit();
-        },
-        error: () => {
-          this.saving.set(false);
-          this.toast.error(
-            'O lançamento não foi salvo',
-            'Verifique sua conexão e tente de novo.',
-          );
-        },
-      });
+    (record
+      ? this.api.updateRecord(record.id, data)
+      : this.api.createRecord(data)
+    ).subscribe({
+      next: () => {
+        this.toast.success(
+          record ? 'Lançamento salvo' : 'Lançamento adicionado',
+        );
+        this.saved.emit();
+      },
+      error: () => {
+        this.saving.set(false);
+        this.toast.error(
+          'O lançamento não foi salvo',
+          'Verifique sua conexão e tente de novo.',
+        );
+      },
+    });
   }
+}
+
+function today() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
 }

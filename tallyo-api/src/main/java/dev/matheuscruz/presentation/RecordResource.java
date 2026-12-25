@@ -5,8 +5,6 @@ import dev.matheuscruz.domain.Categories;
 import dev.matheuscruz.domain.Record;
 import dev.matheuscruz.domain.RecordRepository;
 import dev.matheuscruz.domain.Transactions;
-import dev.matheuscruz.domain.User;
-import dev.matheuscruz.domain.UserRepository;
 import dev.matheuscruz.presentation.data.CreateRecordRequest;
 import dev.matheuscruz.presentation.data.PageRecord;
 import dev.matheuscruz.presentation.data.RecordItemResponse;
@@ -19,7 +17,6 @@ import jakarta.enterprise.context.RequestScoped;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.DELETE;
-import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
@@ -49,11 +46,9 @@ public class RecordResource {
     String upn;
 
     RecordRepository recordRepository;
-    UserRepository userRepository;
 
-    public RecordResource(RecordRepository recordRepository, UserRepository userRepository) {
+    public RecordResource(RecordRepository recordRepository) {
         this.recordRepository = recordRepository;
-        this.userRepository = userRepository;
     }
 
     @DELETE
@@ -79,14 +74,8 @@ public class RecordResource {
 
     @POST
     public Response createRecord(@Valid CreateRecordRequest req) {
-
-        User user = this.userRepository.findByPhoneNumber(req.from()).orElseThrow(ForbiddenException::new);
-        Record record = new Record.Builder().userId(user.getId()).amount(req.amount()).description(req.description())
-                .transaction(req.transaction()).category(req.category()).build();
-
-        if (!user.getId().equals(upn)) {
-            return Response.status(Response.Status.FORBIDDEN).build();
-        }
+        Record record = new Record.Builder().userId(upn).amount(req.amount()).description(req.description())
+                .transaction(req.transaction()).category(req.category()).transactionDate(req.transactionDate()).build();
 
         QuarkusTransaction.requiringNew().run(() -> this.recordRepository.persist(record));
         return Response.created(URI.create("/api/records/" + record.getId())).build();
