@@ -7,13 +7,12 @@ import java.util.Set;
 import org.eclipse.microprofile.config.spi.ConfigSource;
 
 /**
- * Supplies a random AES key as SECURITY_KEY for tests, so no key needs to be committed. A real SECURITY_KEY environment
- * variable still wins because of the low ordinal.
+ * Supplies random SECURITY_KEY and BOT_API_SECRET values for tests, so none needs to be committed. Real environment
+ * variables still win because of the low ordinal.
  */
 public class RandomSecurityKeyConfigSource implements ConfigSource {
 
-    private static final String SECURITY_KEY = "SECURITY_KEY";
-    private static final String VALUE = generate();
+    private static final Map<String, String> VALUES = Map.of("SECURITY_KEY", generate(), "BOT_API_SECRET", generate());
 
     private static String generate() {
         byte[] key = new byte[16];
@@ -23,17 +22,17 @@ public class RandomSecurityKeyConfigSource implements ConfigSource {
 
     @Override
     public Set<String> getPropertyNames() {
-        return Set.of(SECURITY_KEY);
+        return VALUES.keySet();
     }
 
     @Override
     public Map<String, String> getProperties() {
-        return Map.of(SECURITY_KEY, VALUE);
+        return VALUES;
     }
 
     @Override
     public String getValue(String propertyName) {
-        return SECURITY_KEY.equals(propertyName) ? VALUE : null;
+        return VALUES.get(propertyName);
     }
 
     @Override
