@@ -1,81 +1,98 @@
-import { Component, inject, signal, HostListener } from '@angular/core';
-import { TableModule } from 'primeng/table';
-import { Tag } from 'primeng/tag';
-import { CurrencyPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { categoryName } from '../../categories';
+import { OverviewStore } from '../../overview.store';
+import { ToastService } from '../../services/toast.service';
 import { RecordResponseItem, TallyoApiService } from '../../tallyo-api.service';
-import { Paginator, PaginatorState } from 'primeng/paginator';
-import { Card } from 'primeng/card';
-import { Button } from 'primeng/button';
+
+const DAY = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
 
 @Component({
   selector: 'app-records',
-  imports: [TableModule, Tag, CurrencyPipe, Paginator, Card, Button],
+  imports: [DecimalPipe, RouterLink],
   templateUrl: './records.component.html',
   styleUrl: './records.component.scss',
 })
 export class RecordsComponent {
-  eyes = signal(true);
-  balance = signal(0);
-  records: RecordResponseItem[] = [];
-  tallyoApiService = inject(TallyoApiService);
-  first = signal<number>(0);
-  rows = signal<number>(10);
-  totalRecords = signal<number>(0);
-  totalIn = signal<number>(0);
-  totalExpenses = signal<number>(0);
-  hideTag = signal(false);
-  isMobile = signal(false);
+  private readonly api = inject(TallyoApiService);
+  private readonly toast = inject(ToastService);
+  readonly store = inject(OverviewStore);
 
-  constructor() {
-    this.checkScreenSize();
-    this.populatePaginator();
+  readonly sizes = [10, 20, 30];
+  confirming = signal<number | null>(null);
+  deleting = signal(false);
+
+  title = computed(() => {
+    const category = this.store.category();
+    return category ? categoryName(category) : 'Lançamentos';
+  });
+  days = computed(() => {
+    const days = new Map<string, RecordResponseItem[]>();
+    for (const item of this.store.data()?.items ?? []) {
+      days.set(item.createdAt, [...(days.get(item.createdAt) ?? []), item]);
+    }
+    return [...days].map(([date, items]) => ({ name: dayName(date), items }));
+  });
+  empty = computed(() => {
+    const data = this.store.data();
+    return data?.totalRecords === 0 && !this.store.category();
+  });
+  range = computed(() => {
+    const total = this.store.data()?.totalRecords ?? 0;
+    const first = this.store.page() * this.store.size();
+    const last = Math.min(total, first + this.store.size());
+    return { first: first + 1, last, total };
+  });
+
+  detail(record: RecordResponseItem) {
+    return record.transaction === 'IN'
+      ? 'Entrada'
+      : categoryName(record.category);
   }
 
-  @HostListener('window:resize', ['$event'])
-  onResize(event: any) {
-    this.checkScreenSize();
+  ask(id: number, row: HTMLElement) {
+    this.confirming.set(id);
+    setTimeout(() => row.querySelector<HTMLElement>('.keep')?.focus());
   }
 
-  private checkScreenSize() {
-    this.isMobile.set(window.innerWidth <= 1280);
-  }
-
-  private populatePaginator() {
-    this.tallyoApiService
-      .getRecords(this.first(), this.rows())
-      .subscribe((body) => {
-        if (body.items.length > 0) {
-          this.records = body.items.map((item) => ({
-            ...item,
-            tag: item.transaction === 'OUT' ? 'Saída' : 'Entrada',
-            icon:
-              item.transaction === 'OUT'
-                ? 'pi pi-arrow-circle-down'
-                : 'pi pi-arrow-circle-up',
-          }));
-
-          this.totalRecords.set(body.totalRecords);
-          this.totalIn.set(body.totalIn);
-          this.totalExpenses.set(body.totalExpenses);
-
-          this.balance.set(this.totalIn() - this.totalExpenses());
-        }
-      });
-  }
-
-  changeEyes() {
-    this.eyes.update((value) => !value);
-  }
-
-  onPageChange($event: PaginatorState) {
-    this.first.set($event.page || 0);
-    this.rows.set($event.rows || 10);
-    this.populatePaginator();
+  keep(row: HTMLElement) {
+    this.confirming.set(null);
+    setTimeout(() => row.querySelector<HTMLElement>('.icon-button')?.focus());
   }
 
   deleteRecord(id: number) {
-    this.tallyoApiService.deleteRecord(id).subscribe(() => {
-      this.populatePaginator();
+    this.deleting.set(true);
+    this.api.deleteRecord(id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.confirming.set(null);
+        focusRecords();
+        this.store.load();
+      },
+      error: () => {
+        this.deleting.set(false);
+        this.toast.error(
+          'O lançamento não foi excluído',
+          'Verifique sua conexão e tente de novo.',
+        );
+      },
     });
   }
+}
+
+export function focusRecords() {
+  const heading = document.getElementById('records-title');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({
+    behavior: still ? 'auto' : 'smooth',
+    block: matchMedia('(max-width: 860px)').matches ? 'start' : 'nearest',
+  });
+}
+
+function dayName(date: string) {
+  const [day, month, year] = date.split('/').map(Number);
+  const name = DAY.format(new Date(year, month - 1, day));
+  return year === new Date().getFullYear() ? name : `${name} de ${year}`;
 }

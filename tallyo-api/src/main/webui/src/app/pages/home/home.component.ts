@@ -1,65 +1,60 @@
-import { Component, signal } from '@angular/core';
-import { ToolbarModule } from 'primeng/toolbar';
-import { CardModule } from 'primeng/card';
-import { ButtonModule } from 'primeng/button';
-import { AvatarModule } from 'primeng/avatar';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-
-import { Router, RouterModule } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { formatCurrency } from '@angular/common';
+import { NavigationEnd, Router, RouterModule } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
+import { focusRecords } from '../../components/records/records.component';
+import { PromenadeComponent } from '../../components/promenade/promenade.component';
+import { OverviewStore } from '../../overview.store';
 import { TallyoApiService } from '../../tallyo-api.service';
-import { tallyoLocalStorageKey } from '../../constants';
-import { Menubar } from 'primeng/menubar';
-import { MenuItem, PrimeIcons } from 'primeng/api';
 
 @Component({
   selector: 'app-home',
-  imports: [
-    ToolbarModule,
-    CardModule,
-    ButtonModule,
-    AvatarModule,
-    TableModule,
-    TagModule,
-    RouterModule,
-    Menubar,
-  ],
+  imports: [RouterModule, PromenadeComponent],
+  providers: [OverviewStore],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })
 export class HomeComponent {
-  hasPhoneNumber = signal(true);
+  private readonly router = inject(Router);
+  private readonly tallyoApiService = inject(TallyoApiService);
+  readonly store = inject(OverviewStore);
 
-  items: MenuItem[] = [
-    {
-      id: 'transactions',
-      label: 'Gastos',
-      styleClass: 'text-sm',
-      icon: PrimeIcons.DOLLAR,
-      routerLink: '/home',
-    },
-    {
-      id: 'user-config',
-      label: 'Dados Pessoais',
-      styleClass: 'text-sm',
-      icon: PrimeIcons.USER,
-      routerLink: '/home/user-configs',
-    },
-  ];
+  readonly away = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      startWith(null),
+      map(() => this.router.url.startsWith('/home/user-configs')),
+    ),
+    { initialValue: false },
+  );
 
-  constructor(
-    private readonly router: Router,
-    private readonly tallyoApiService: TallyoApiService,
-  ) {
-    const data = localStorage.getItem(tallyoLocalStorageKey);
-    if (data == null) {
-      this.router.navigate(['']);
-      return;
-    }
-    this.tallyoApiService.userInfo().subscribe((response: any) => {
-      this.hasPhoneNumber.set(response.hasPhoneNumber);
-    });
+  constructor() {
+    this.store.load();
   }
+
+  money(value: number | undefined) {
+    if (this.store.hidden()) {
+      return 'R$ ••••';
+    }
+    return this.store.data()
+      ? formatCurrency(value ?? 0, 'pt-BR', 'R$', 'BRL')
+      : this.store.failed()
+        ? '—'
+        : 'R$ …';
+  }
+
+  onPick(category: string) {
+    const opening = this.store.category() !== category;
+    this.store.pick(opening ? category : null);
+    if (opening && matchMedia('(max-width: 860px)').matches) {
+      focusRecords();
+    }
+    if (this.away()) {
+      this.router.navigate(['/home']);
+    }
+  }
+
   onLogout() {
     this.tallyoApiService.logout();
     this.router.navigate(['/']);

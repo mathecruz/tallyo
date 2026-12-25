@@ -1,37 +1,26 @@
-import { Component, inject } from '@angular/core';
-import { Button } from 'primeng/button';
+import { Component, inject, signal } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
-  FormsModule,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { InputText } from 'primeng/inputtext';
 import { Router, RouterLink } from '@angular/router';
-import { FloatLabel } from 'primeng/floatlabel';
-import { TallyoApiService } from '../../../tallyo-api.service';
-import { catchError, EMPTY, finalize } from 'rxjs';
-import { ToastService } from '../../../services/toast.service';
 import { InputMask } from 'primeng/inputmask';
+import { finalize } from 'rxjs';
+import { InvalidDirective } from '../../../invalid.directive';
+import { TallyoApiService } from '../../../tallyo-api.service';
 
 @Component({
   selector: 'app-sign-up',
-  imports: [
-    Button,
-    FormsModule,
-    InputText,
-    RouterLink,
-    ReactiveFormsModule,
-    FloatLabel,
-    InputMask,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, InvalidDirective, InputMask],
   templateUrl: './sign-up.component.html',
   styleUrl: './sign-up.component.scss',
 })
 export class SignUpComponent {
   formBuilder = inject(FormBuilder);
-  submitting = false;
+  submitting = signal(false);
+  failure = signal('');
   form: FormGroup = this.formBuilder.group({
     email: ['', [Validators.email, Validators.required]],
     password: [
@@ -46,34 +35,35 @@ export class SignUpComponent {
   constructor(
     private readonly tallyoApiService: TallyoApiService,
     private readonly router: Router,
-    private readonly toast: ToastService,
   ) {}
 
+  invalid(name: string) {
+    const control = this.form.get(name)!;
+    return control.invalid && control.touched;
+  }
+
   onSubmit() {
-    if (this.submitting) {
+    if (this.submitting()) {
       return;
     }
 
-    if (this.form.valid) {
-      this.submitting = true;
-      this.tallyoApiService
-        .signUp(this.form.value)
-        .pipe(
-          catchError((err: any) => {
-            if (err.error?.message) {
-              this.toast.error('Conflito', err.error.message);
-            }
-            return EMPTY;
-          }),
-          finalize(() => {
-            this.submitting = false;
-          }),
-        )
-        .subscribe((_) => {
-          this.router.navigate(['/registered']);
-        });
-    } else {
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
+      return;
     }
+
+    this.failure.set('');
+    this.submitting.set(true);
+    this.tallyoApiService
+      .signUp(this.form.value)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => this.router.navigate(['/registered']),
+        error: (err) =>
+          this.failure.set(
+            err.error?.message ??
+              'Não foi possível criar a conta. Tente de novo em instantes.',
+          ),
+      });
   }
 }

@@ -1,0 +1,164 @@
+.shell {
+  display: grid;
+  grid-template-columns: clamp(380px, 32vw, 480px) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas: "walk head" "walk balance" "walk content";
+  min-height: 100dvh;
+}
+
+aside {
+  grid-area: walk;
+  padding: 16px 0 16px 16px;
+}
+
+app-promenade {
+  position: sticky;
+  top: 16px;
+  height: calc(100dvh - 32px);
+  min-height: 600px;
+}
+
+header,
+.balance,
+main {
+  padding-inline: var(--side);
+}
+
+header {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  padding-top: 24px;
+}
+
+.brand img {
+  height: 34px;
+  width: auto;
+}
+
+nav {
+  display: flex;
+  gap: 22px;
+  margin-left: auto;
+}
+
+nav a,
+.leave {
+  padding: 10px 0;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--sea);
+  }
+}
+
+nav a.current {
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--sea);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 8px;
+}
+
+.balance {
+  grid-area: balance;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px 64px;
+  padding-block: 44px 36px;
+}
+
+.net {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 4px;
+}
+
+h2,
+dt {
+  font-weight: 500;
+}
+
+.amount {
+  grid-column: 1 / -1;
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+}
+
+dd {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+main {
+  grid-area: content;
+  max-width: calc(780px + 2 * var(--side));
+  padding-bottom: 64px;
+}
+
+@media (max-width: 860px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "head" "balance" "walk" "content";
+  }
+
+  .shell.away :is(aside, .balance) {
+    display: none;
+  }
+
+  header {
+    padding-top: 14px;
+  }
+
+  nav {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .leave {
+    margin-left: auto;
+  }
+
+  aside {
+    padding: 0 12px;
+  }
+
+  .balance {
+    gap: 14px 40px;
+    padding-block: 8px 18px;
+  }
+
+  .amount {
+    font-size: clamp(2.5rem, 13vw, 4rem);
+  }
+
+  app-promenade {
+    position: relative;
+    top: 0;
+    --room: 430;
+    height: auto;
+    min-height: 430px;
+  }
+
+  main {
+    padding-top: 24px;
+  }
+}

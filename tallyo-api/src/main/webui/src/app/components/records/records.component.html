@@ -1,99 +1,130 @@
-<div class="flex flex-row gap-2 items-center my-2">
-  <h2 class="font-semibold text-2xl">Visão geral</h2>
-  <div class="flex flex-row gap-2 w-full items-center">
-    <p-button
-      [icon]="eyes() ? 'pi pi-eye-slash' : 'pi pi-eye'"
-      (click)="changeEyes()"
-      [text]="true"
-      rounded="true"
-    />
+@if (store.failed()) {
+  <h1>Não foi possível carregar os lançamentos</h1>
+  <p class="lead">Verifique sua conexão e tente de novo.</p>
+  <button type="button" class="button" (click)="store.load()">
+    Tentar de novo
+  </button>
+} @else if (!store.data()) {
+  <p class="lead" role="status">Carregando seus lançamentos…</p>
+} @else if (empty()) {
+  <h1>Sua calçada ainda está vazia</h1>
+  <p class="lead">
+    Conte um gasto pelo WhatsApp, como “mercado 45,90”. Vale texto, áudio ou
+    foto do comprovante. Ele aparece aqui em seguida.
+  </p>
+  <p class="lead">
+    Não apareceu? Confira se o
+    <a routerLink="/home/user-configs" class="link">seu telefone</a> está certo.
+  </p>
+} @else {
+  <div class="title">
+    <h1 id="records-title" tabindex="-1">{{ title() }}</h1>
+    @if (store.category()) {
+      <button type="button" class="link" (click)="store.pick(null)">
+        Ver todos
+      </button>
+    }
   </div>
-</div>
 
-<div class="flex flex-col md:flex-row gap-4 mb-4">
-  <p-card styleClass="px-4 min-w-[200px] flex-1">
-    <ng-template #header
-      ><p class="text-sm text-surface-500 pt-4">Saldo</p></ng-template
-    >
-
-    @if (eyes()) {
-      <p class="flex-1 text-xl font-semibold text-left text-brand-navy">
-        {{ balance() | currency: "BRL" }}
-      </p>
-    } @else {
-      <p class="flex-1 text-xl font-light text-surface-400">••••••</p>
-    }
-  </p-card>
-  <p-card styleClass="px-4 min-w-[200px] flex-1">
-    <ng-template #header
-      ><p class="text-sm text-surface-500 pt-4">Entradas</p></ng-template
-    >
-    @if (eyes()) {
-      <p class="flex-1 text-xl font-semibold text-left text-brand-navy">
-        {{ totalIn() | currency: "BRL" }}
-      </p>
-    } @else {
-      <p class="flex-1 text-xl font-light text-surface-400">••••••</p>
-    }
-  </p-card>
-  <p-card styleClass="px-4 min-w-[200px] flex-1">
-    <ng-template #header
-      ><p class="text-sm text-surface-500 pt-4">Saídas</p></ng-template
-    >
-    @if (eyes()) {
-      <p class="flex-1 text-xl font-semibold text-left text-brand-navy">
-        {{ totalExpenses() | currency: "BRL" }}
-      </p>
-    } @else {
-      <p class="flex-1 text-xl font-light text-surface-400">••••••</p>
-    }
-  </p-card>
-</div>
-
-<p-table [value]="records" styleClass="my-2 rounded-2xl overflow-hidden">
-  <ng-template #header>
-    <tr>
-      <th class="text-sm">Valor</th>
-      <th class="text-sm">Descrição</th>
-      <th class="text-sm">Tipo</th>
-      <th class="text-sm">Data</th>
-      <th class="text-sm">Ações</th>
-    </tr>
-  </ng-template>
-  <ng-template #body let-record>
-    <tr>
-      <td class="text-sm w-[200px]">
-        @if (eyes()) {
-          {{ record.amount | currency: "BRL" }}
-        } @else {
-          ••••••
+  <div [class.stale]="store.loading()" [attr.aria-busy]="store.loading()">
+    @for (day of days(); track day.name) {
+      <h2>{{ day.name }}</h2>
+      <ul>
+        @for (record of day.items; track record.id) {
+          <li #row [class.asking]="confirming() === record.id">
+            @if (confirming() === record.id) {
+              <p class="what">
+                <strong>Excluir “{{ record.description }}”?</strong>
+                <small
+                  >{{ detail(record) }},
+                  {{
+                    store.hidden() ? "••••" : (record.amount | number: "1.2-2")
+                  }}</small
+                >
+              </p>
+              <span class="answers">
+                <button
+                  type="button"
+                  class="button small"
+                  [disabled]="deleting()"
+                  (click)="deleteRecord(record.id)"
+                >
+                  Excluir
+                </button>
+                <button
+                  type="button"
+                  class="button quiet small keep"
+                  [disabled]="deleting()"
+                  (click)="keep(row)"
+                >
+                  Manter
+                </button>
+              </span>
+            } @else {
+              <p class="what">
+                <strong>{{ record.description }}</strong>
+                @if (!store.category()) {
+                  <small>{{ detail(record) }}</small>
+                }
+              </p>
+              <span class="value">
+                @if (store.hidden()) {
+                  ••••
+                } @else {
+                  {{ record.transaction === "IN" ? "+" : "−"
+                  }}{{ record.amount | number: "1.2-2" }}
+                }
+              </span>
+              <button
+                type="button"
+                class="icon-button"
+                [attr.aria-label]="'Excluir ' + record.description"
+                (click)="ask(record.id, row)"
+              >
+                <i class="pi pi-trash" aria-hidden="true"></i>
+              </button>
+            }
+          </li>
         }
-      </td>
-      <td class="text-sm">{{ record.description }}</td>
-      <td class="text-sm">
-        <p-tag
-          rounded="true"
-          [value]="isMobile() ? '' : record.tag"
-          [icon]="record.icon"
-          [severity]="record.transaction == 'IN' ? 'success' : 'danger'"
-        ></p-tag>
-      </td>
-      <td class="text-sm">{{ record.createdAt }}</td>
-      <td class="text-sm">
-        <p-button
-          icon="pi pi-trash"
-          [rounded]="true"
-          [text]="true"
-          (click)="deleteRecord(record.id)"
-        />
-      </td>
-    </tr>
-  </ng-template>
-</p-table>
+      </ul>
+    }
+  </div>
 
-<p-paginator
-  (onPageChange)="onPageChange($event)"
-  [rows]="rows()"
-  [totalRecords]="totalRecords()"
-  [rowsPerPageOptions]="[10, 20, 30]"
-/>
+  <footer>
+    <p>{{ range().first }} a {{ range().last }} de {{ range().total }}</p>
+    @if (range().total > sizes[0]) {
+      <label>
+        Por página
+        <select
+          #size
+          [value]="store.size()"
+          (change)="store.resize(+size.value)"
+        >
+          @for (option of sizes; track option) {
+            <option [value]="option" [selected]="option === store.size()">
+              {{ option }}
+            </option>
+          }
+        </select>
+      </label>
+      <span class="pages">
+        <button
+          type="button"
+          class="button quiet small"
+          [disabled]="store.page() === 0"
+          (click)="store.goTo(store.page() - 1)"
+        >
+          Mais novos
+        </button>
+        <button
+          type="button"
+          class="button quiet small"
+          [disabled]="range().last >= range().total"
+          (click)="store.goTo(store.page() + 1)"
+        >
+          Mais antigos
+        </button>
+      </span>
+    }
+  </footer>
+}

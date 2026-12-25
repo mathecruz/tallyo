@@ -6,17 +6,14 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          blue: "#0F5FFF",
-          "blue-dark": "#0B4FDB",
-          green: "#12B886",
-          navy: "#2B3350",
-          "gray-light": "#B9BCC8",
-          "gray-mid": "#9A9DA8",
-        },
+        navy: "#35445a",
+        ink: "#1d2838",
+        stone: "#f6f8fb",
+        sea: { DEFAULT: "#175ae9", deep: "#1146bb" },
+        shore: "#10bea2",
       },
       fontFamily: {
-        sans: ["Gilroy", "Poppins", "Montserrat", "system-ui", "sans-serif"],
+        sans: ["Sofia Sans", "Helvetica Neue", "Arial", "sans-serif"],
       },
     },
   },

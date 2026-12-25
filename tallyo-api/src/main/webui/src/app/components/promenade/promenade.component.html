@@ -1,0 +1,72 @@
+@if (drawing(); as d) {
+  <svg
+    [attr.width]="d.width"
+    [attr.height]="d.height"
+    [attr.viewBox]="'0 0 ' + d.width + ' ' + d.height"
+    aria-hidden="true"
+  >
+    <defs>
+      <linearGradient id="calm">
+        <stop offset="0.5" stop-color="#fff" />
+        <stop offset="0.74" stop-color="#000" />
+      </linearGradient>
+      @for (wave of d.waves; track wave.key; let index = $index) {
+        <clipPath [attr.id]="'wave-' + index">
+          <path [attr.d]="wave.path" />
+        </clipPath>
+      }
+      <mask id="fade">
+        <rect width="100%" height="100%" fill="url(#calm)" />
+      </mask>
+    </defs>
+    <rect class="sea" width="100%" height="50%" />
+    <rect class="shore" y="50%" width="100%" height="50%" />
+    <path class="ground" [attr.d]="d.ground" />
+    <g [attr.mask]="labelled() ? 'url(#fade)' : null">
+      <path class="worn" [attr.d]="d.white.worn" />
+      <path class="joint" [attr.d]="d.white.joints" />
+    </g>
+    @for (wave of d.waves; track wave.key; let index = $index) {
+      <path
+        class="wave"
+        [class.wet]="wave.key === selected() || wave.key === pointed()"
+        [class.pickable]="labelled()"
+        [attr.d]="wave.path"
+        (click)="labelled() && picked.emit(wave.key)"
+        (pointerenter)="labelled() && pointed.set(wave.key)"
+        (pointerleave)="pointed.set(null)"
+      />
+      <g [attr.clip-path]="'url(#wave-' + index + ')'">
+        <path class="worn" [attr.d]="wave.stones.worn" />
+        <path class="joint" [attr.d]="wave.stones.joints" />
+      </g>
+    }
+  </svg>
+  @if (labels().length) {
+    <ul [style.width.px]="labelWidth()" aria-label="Gastos por categoria">
+      @for (label of labels(); track label.key) {
+        <li [style.top.px]="label.top">
+          <button
+            type="button"
+            [attr.aria-pressed]="label.key === selected()"
+            [class.wet]="label.key === selected() || label.key === pointed()"
+            (click)="picked.emit(label.key)"
+            (pointerenter)="pointed.set(label.key)"
+            (pointerleave)="pointed.set(null)"
+            (focus)="pointed.set(label.key)"
+            (blur)="pointed.set(null)"
+          >
+            <strong>{{ name(label.key) }}</strong>
+            <span>
+              {{ hidden() ? "••••" : (label.value | number: "1.2-2") }}
+              <small>{{ label.share }}</small>
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  @if (legend(); as words) {
+    <p class="legend" [style.height.px]="d.inset - 3">{{ words }}</p>
+  }
+}

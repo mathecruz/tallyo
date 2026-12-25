@@ -15,9 +15,15 @@ export class TallyoApiService {
     });
   }
 
-  getRecords(page: number, size: number): Observable<RecordPageResponse> {
-    const httpParams = new HttpParams();
-    const params = httpParams.append('page', page).append('limit', size);
+  getRecords(
+    page: number,
+    size: number,
+    category?: string | null,
+  ): Observable<RecordPageResponse> {
+    let params = new HttpParams().append('page', page).append('limit', size);
+    if (category) {
+      params = params.append('category', category);
+    }
     return this.httpClient.get<RecordPageResponse>('/api/records', {
       params,
     });
@@ -73,9 +79,17 @@ export interface RecordPageResponse {
   totalRecords: number;
   totalIn: number;
   totalExpenses: number;
+  expensesByCategory: CategoryTotal[];
+}
+
+export interface CategoryTotal {
+  category: string;
+  total: number;
 }
 
 export interface RecordResponseItem {
+  id: number;
+  category: string;
   amount: number;
   description: string;
   transaction: string;

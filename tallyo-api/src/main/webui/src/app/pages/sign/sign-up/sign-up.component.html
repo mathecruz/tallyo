@@ -1,82 +1,90 @@
-<h1 class="text-xl font-semibold mb-1 text-center">Crie sua conta</h1>
-<p class="text-sm text-center mb-6">Leva menos de um minuto.</p>
-
-<form
-  [formGroup]="form"
-  (ngSubmit)="onSubmit()"
-  class="flex flex-col w-full gap-3"
->
-  <p-float-label variant="in">
-    <input
-      id="first_name"
-      class="w-full"
-      type="text"
-      pSize="small"
-      pInputText
-      formControlName="firstName"
-      autocomplete="false"
-    />
-    <label for="first_name">Seu primeiro nome</label>
-  </p-float-label>
-  <p-float-label variant="in">
-    <input
-      id="last_name"
-      class="w-full"
-      type="text"
-      pSize="small"
-      pInputText
-      formControlName="lastName"
-      autocomplete="false"
-    />
-    <label for="last_name">Seu último nome</label>
-  </p-float-label>
-  <p-float-label variant="in">
+<h1>Crie sua conta</h1>
+<p class="mt-2 mb-7">Leva menos de um minuto.</p>
+<form [formGroup]="form" (ngSubmit)="onSubmit()" class="form" novalidate>
+  <div class="pair">
+    <div>
+      <label for="first_name">Nome</label>
+      <input
+        id="first_name"
+        type="text"
+        formControlName="firstName"
+        autocomplete="given-name"
+        [appInvalid]="invalid('firstName')"
+        message="firstName-message"
+      />
+      @if (invalid("firstName")) {
+        <p id="firstName-message" class="error">Digite seu nome.</p>
+      }
+    </div>
+    <div>
+      <label for="last_name">Sobrenome</label>
+      <input
+        id="last_name"
+        type="text"
+        formControlName="lastName"
+        autocomplete="family-name"
+        [appInvalid]="invalid('lastName')"
+        message="lastName-message"
+      />
+      @if (invalid("lastName")) {
+        <p id="lastName-message" class="error">Digite seu sobrenome.</p>
+      }
+    </div>
+  </div>
+  <div>
+    <label for="email">E-mail</label>
     <input
       id="email"
-      class="w-full"
-      type="text"
-      pSize="small"
-      pInputText
+      type="email"
       formControlName="email"
-      autocomplete="false"
+      autocomplete="email"
+      [appInvalid]="invalid('email')"
+      message="email-message"
     />
-    <label for="email">Seu melhor e-mail</label>
-  </p-float-label>
-  <p-float-label variant="in">
+    @if (invalid("email")) {
+      <p id="email-message" class="error">
+        Digite um e-mail como nome&#64;exemplo.com.
+      </p>
+    }
+  </div>
+  <div>
+    <label for="phone_number">Telefone do WhatsApp</label>
     <p-inputMask
-      id="phone_number"
-      styleClass="w-full"
-      size="small"
+      inputId="phone_number"
+      class="w-full"
       mask="+55 (99) 99999-999?9"
       formControlName="phoneNumber"
-      autocomplete="off"
+      autocomplete="tel"
+      [appInvalid]="invalid('phoneNumber')"
+      message="phoneNumber-message"
     />
-    <label for="phone_number">Seu número de telefone</label>
-  </p-float-label>
-  <p-float-label variant="in">
+    @if (invalid("phoneNumber")) {
+      <p id="phoneNumber-message" class="error">Digite o número com DDD.</p>
+    } @else {
+      <p id="phoneNumber-message" class="hint">
+        É por ele que o tallyo reconhece suas mensagens.
+      </p>
+    }
+  </div>
+  <div>
+    <label for="password">Senha</label>
     <input
       id="password"
-      class="w-full"
       type="password"
-      pSize="small"
-      pInputText
       formControlName="password"
-      autocomplete="false"
+      autocomplete="new-password"
+      [appInvalid]="invalid('password')"
+      message="password-message"
     />
-    <label for="password">Sua senha</label>
-  </p-float-label>
-  <p-button
-    type="submit"
-    [style]="{ width: '100%' }"
-    label="Cadastrar"
-    severity="primary"
-    size="small"
-    [loading]="submitting"
-    [disabled]="submitting"
-  ></p-button>
-  <p class="text-sm text-center mt-2">
-    Já possui uma conta? Clique
-    <a [routerLink]="['']" class="primary-emphasis font-normal">aqui</a>
-    para acessar.
-  </p>
+    <p id="password-message" [class]="invalid('password') ? 'error' : 'hint'">
+      Use de 8 a 32 caracteres.
+    </p>
+  </div>
+  @if (failure(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+  <button type="submit" class="button" [disabled]="submitting()">
+    {{ submitting() ? "Criando conta…" : "Criar conta" }}
+  </button>
+  <p>Já tem conta? <a routerLink="/" class="link">Entrar</a></p>
 </form>

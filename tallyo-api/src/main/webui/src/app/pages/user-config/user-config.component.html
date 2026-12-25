@@ -1,108 +1,45 @@
-<form
-  [formGroup]="form"
-  (ngSubmit)="update()"
-  class="flex flex-col items-center p-4 md:p-8 w-full"
->
-  <p-card header="Dados pessoais" class="w-full max-w-xl mx-auto">
-    <div class="flex flex-col gap-4">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="flex flex-col">
-          <label
-            for="firstName"
-            class="text-sm font-medium text-brand-navy mb-1"
-            >First name</label
-          >
-          <input
-            pInputText
-            pSize="small"
-            id="firstName"
-            formControlName="firstName"
-            class="w-full"
-          />
-        </div>
-
-        <div class="flex flex-col">
-          <label for="lastName" class="text-sm font-medium text-brand-navy mb-1"
-            >Last name</label
-          >
-          <input
-            pInputText
-            pSize="small"
-            id="lastName"
-            formControlName="lastName"
-            class="w-full"
-          />
-        </div>
-
-        <div class="flex flex-col md:col-span-2">
-          <label for="email" class="text-sm font-medium text-brand-navy mb-1"
-            >Email</label
-          >
-          <input
-            pInputText
-            pSize="small"
-            id="email"
-            formControlName="email"
-            class="w-full"
-          />
-        </div>
-
-        <div class="flex flex-col">
-          <label for="password" class="text-sm font-medium text-brand-navy mb-1"
-            >Password</label
-          >
-          <input
-            pInputText
-            pSize="small"
-            [disabled]="true"
-            id="password"
-            type="password"
-            value="******"
-            class="w-full"
-          />
-        </div>
-
-        <div class="flex flex-col">
-          <label
-            for="phoneNumber"
-            class="text-sm font-medium text-brand-navy mb-1"
-            >Phone number</label
-          >
-          <p-inputmask
-            mask="+55 (99) 99999-999?9"
-            size="small"
-            placeholder="+55 (00) 00000-0000"
-            formControlName="phoneNumber"
-            styleClass="w-full"
-            inputStyleClass="w-full"
-          ></p-inputmask>
-        </div>
-
-        <div class="flex gap-4 mt-4 md:col-span-2 justify-center">
-          <button
-            pButton
-            severity="primary"
-            icon="pi pi-save"
-            size="small"
-            type="submit"
-            label="Salvar"
-            class="w-full"
-          ></button>
-
-          <button
-            pTooltip="Opção desabilitada, por enquanto você só pode alterar número de telefone."
-            disabled
-            class="w-full"
-            pButton
-            severity="contrast"
-            icon="pi pi-pencil"
-            size="small"
-            type="button"
-            label="Alterar Dados"
-            (click)="toggleEdit()"
-          ></button>
-        </div>
-      </div>
+<h1>Dados pessoais</h1>
+<p class="lead">Por enquanto, só o telefone pode ser alterado.</p>
+<form [formGroup]="form" (ngSubmit)="update()" class="form" novalidate>
+  <div class="pair">
+    <div>
+      <label for="firstName">Nome</label>
+      <input id="firstName" type="text" formControlName="firstName" />
     </div>
-  </p-card>
+    <div>
+      <label for="lastName">Sobrenome</label>
+      <input id="lastName" type="text" formControlName="lastName" />
+    </div>
+  </div>
+  <div>
+    <label for="email">E-mail</label>
+    <input id="email" type="email" formControlName="email" />
+  </div>
+  <div>
+    <label for="phoneNumber">Telefone do WhatsApp</label>
+    <p-inputmask
+      inputId="phoneNumber"
+      class="w-full"
+      mask="+55 (99) 99999-999?9"
+      placeholder="+55 (00) 00000-0000"
+      formControlName="phoneNumber"
+      autocomplete="tel"
+      [appInvalid]="form.controls.phoneNumber.touched && form.invalid"
+      message="phoneNumber-message"
+    />
+    @if (form.controls.phoneNumber.touched && form.invalid) {
+      <p id="phoneNumber-message" class="error">Digite o número com DDD.</p>
+    } @else {
+      <p id="phoneNumber-message" class="hint">
+        É por ele que o tallyo reconhece suas mensagens.
+      </p>
+    }
+  </div>
+  <button
+    type="submit"
+    class="button justify-self-start"
+    [disabled]="saving() || !loaded()"
+  >
+    {{ saving() ? "Salvando…" : "Salvar telefone" }}
+  </button>
 </form>

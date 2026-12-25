@@ -1,75 +1,64 @@
 import { Component, inject, signal } from '@angular/core';
-import { Card } from 'primeng/card';
-import { InputText } from 'primeng/inputtext';
-import { ButtonDirective } from 'primeng/button';
-import { InputMask } from 'primeng/inputmask';
-import { TooltipModule } from 'primeng/tooltip';
 import {
   FormBuilder,
   FormControl,
-  FormsModule,
   ReactiveFormsModule,
+  Validators,
 } from '@angular/forms';
-import { TallyoApiService } from '../../tallyo-api.service';
+import { InputMask } from 'primeng/inputmask';
+import { finalize } from 'rxjs';
+import { InvalidDirective } from '../../invalid.directive';
 import { ToastService } from '../../services/toast.service';
+import { TallyoApiService } from '../../tallyo-api.service';
 
 @Component({
   selector: 'app-user-config',
-  imports: [
-    Card,
-    InputText,
-    InputMask,
-    FormsModule,
-    ReactiveFormsModule,
-    ButtonDirective,
-    TooltipModule,
-  ],
+  imports: [InputMask, InvalidDirective, ReactiveFormsModule],
   templateUrl: './user-config.component.html',
   styleUrl: './user-config.component.scss',
 })
 export class UserConfigComponent {
-  formBuilder = inject(FormBuilder);
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly tallyoApiService = inject(TallyoApiService);
+  private readonly toast = inject(ToastService);
 
-  hasPhoneNumber = signal<boolean>(true);
-  isEditing = signal<boolean>(false);
+  loaded = signal(false);
+  saving = signal(false);
   form = this.formBuilder.group({
     email: new FormControl({ value: '', disabled: true }),
     firstName: new FormControl({ value: '', disabled: true }),
-    phoneNumber: [''],
+    phoneNumber: ['', Validators.required],
     lastName: new FormControl({ value: '', disabled: true }),
   });
 
-  constructor(
-    private readonly tallyoApiService: TallyoApiService,
-    private readonly toast: ToastService,
-  ) {
-    this.tallyoApiService.userInfo().subscribe((response: any) => {
-      this.hasPhoneNumber.set(response.hasPhoneNumber);
-      this.form.patchValue({
-        email: response.email,
-        firstName: response.firstName,
-        lastName: response.lastName,
-        phoneNumber: response.phoneNumber,
-      });
+  constructor() {
+    this.tallyoApiService.userInfo().subscribe({
+      next: (response: any) => {
+        this.form.patchValue({
+          email: response.email,
+          firstName: response.firstName,
+          lastName: response.lastName,
+          phoneNumber: response.phoneNumber,
+        });
+        this.loaded.set(true);
+      },
+      error: () =>
+        this.toast.error(
+          'Não foi possível carregar seus dados',
+          'Atualize a página para tentar de novo.',
+        ),
     });
-  }
-
-  toggleEdit() {
-    this.isEditing.update((value) => !value);
-    if (this.isEditing()) {
-      this.form.enable();
-    } else {
-      this.form.disable();
-    }
   }
 
   update() {
     if (this.form.invalid) {
+      this.form.markAllAsTouched();
       return;
     }
 
     const { firstName, lastName, email, phoneNumber } = this.form.getRawValue();
 
+    this.saving.set(true);
     this.tallyoApiService
       .updateUser({
         id: '',
@@ -78,19 +67,15 @@ export class UserConfigComponent {
         email: email || '',
         phoneNumber: phoneNumber || '',
       })
-      .subscribe((_) => {
-        this.toast.success('Tudo certo!', 'Seus dados foram atualizados');
-        this.isEditing.set(false);
-        this.form.disable();
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () =>
+          this.toast.success('Tudo certo', 'Seu telefone foi atualizado.'),
+        error: () =>
+          this.toast.error(
+            'O telefone não foi salvo',
+            'Verifique sua conexão e tente de novo.',
+          ),
       });
   }
-}
-
-interface UserInfoResponse {
-  id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  phoneNumber: string;
-  hasPhoneNumber: boolean;
 }
