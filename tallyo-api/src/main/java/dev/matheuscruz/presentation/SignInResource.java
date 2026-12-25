@@ -6,7 +6,6 @@ import dev.matheuscruz.infra.security.BCryptAdapter;
 import dev.matheuscruz.infra.security.Groups;
 import dev.matheuscruz.presentation.data.SignInRequest;
 import dev.matheuscruz.presentation.data.SignInResponse;
-import io.quarkus.panache.common.Parameters;
 import io.smallrye.jwt.build.Jwt;
 import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
@@ -30,8 +29,7 @@ public class SignInResource {
     @POST
     public Response signIn(@Valid SignInRequest req) {
 
-        User user = userRepository.find("email = :email", Parameters.with("email", req.email())).firstResultOptional()
-                .orElseThrow(ForbiddenException::new);
+        User user = userRepository.findByEmail(req.email()).orElseThrow(ForbiddenException::new);
 
         Boolean checked = BCryptAdapter.checkPassword(req.password(), user.getPassword());
 

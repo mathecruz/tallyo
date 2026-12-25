@@ -1,24 +1,31 @@
 package dev.matheuscruz.domain;
 
+import dev.matheuscruz.infra.persistence.UserLookupHashListener;
 import dev.matheuscruz.infra.persistence.converters.SecretAttributeConverter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 @Entity
 @Table(name = "users")
+@EntityListeners(UserLookupHashListener.class)
 public class User {
 
     @Id
     private String id;
 
-    @Column(unique = true)
+    @Column(length = 1024)
     @Convert(converter = SecretAttributeConverter.class)
     private String email;
+
+    @Column(name = "email_hash", unique = true)
+    private String emailHash;
 
     private String password;
 
@@ -29,8 +36,11 @@ public class User {
     private String lastName;
 
     @Convert(converter = SecretAttributeConverter.class)
-    @Column(unique = true, name = "phone_number")
+    @Column(name = "phone_number")
     private String phoneNumber;
+
+    @Column(name = "phone_number_hash", unique = true)
+    private String phoneNumberHash;
 
     public static User create(String email, String password, String firstName, String lastName, String phoneNumber) {
         return new User(Objects.requireNonNull(email), Objects.requireNonNull(password),
@@ -55,6 +65,11 @@ public class User {
         this.firstName = firstName;
         this.lastName = lastName;
         this.phoneNumber = phoneNumber;
+    }
+
+    public void refreshLookupHashes(UnaryOperator<String> hash) {
+        this.emailHash = hash.apply(email);
+        this.phoneNumberHash = hash.apply(phoneNumber);
     }
 
     public String getId() {

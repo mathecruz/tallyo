@@ -3,11 +3,7 @@ package dev.matheuscruz.infra.persistence.converters;
 import dev.matheuscruz.infra.security.AESAdapter;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.AttributeConverter;
-import java.security.InvalidKeyException;
-import java.security.NoSuchAlgorithmException;
-import javax.crypto.BadPaddingException;
-import javax.crypto.IllegalBlockSizeException;
-import javax.crypto.NoSuchPaddingException;
+import java.security.GeneralSecurityException;
 
 @ApplicationScoped
 public class SecretAttributeConverter implements AttributeConverter<String, String> {
@@ -21,12 +17,8 @@ public class SecretAttributeConverter implements AttributeConverter<String, Stri
     @Override
     public String convertToDatabaseColumn(String attribute) {
         try {
-            if (attribute == null) {
-                return null;
-            }
-            return this.secretAdapter.encrypt(attribute);
-        } catch (NoSuchPaddingException | NoSuchAlgorithmException | IllegalBlockSizeException | BadPaddingException
-                | InvalidKeyException e) {
+            return attribute == null ? null : this.secretAdapter.encrypt(attribute);
+        } catch (GeneralSecurityException e) {
             throw new RuntimeException(e);
         }
     }
@@ -34,13 +26,8 @@ public class SecretAttributeConverter implements AttributeConverter<String, Stri
     @Override
     public String convertToEntityAttribute(String dbData) {
         try {
-            if (dbData == null) {
-                return null;
-            }
-
-            return this.secretAdapter.decrypt(dbData);
-        } catch (NoSuchPaddingException | NoSuchAlgorithmException | IllegalBlockSizeException | BadPaddingException
-                | InvalidKeyException e) {
+            return dbData == null ? null : this.secretAdapter.decrypt(dbData);
+        } catch (GeneralSecurityException e) {
             throw new RuntimeException(e);
         }
     }
