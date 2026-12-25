@@ -32,5 +32,9 @@
     },
     "engines": {
         "node": "24.x"
+    },
+    "overrides": {
+        "basic-ftp": "^6.2.8",
+        "unzipper": "^0.12.5"
     }
 }
