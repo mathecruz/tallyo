@@ -1,0 +1,9 @@
+node_modules
+wwebjs-auth
+.wwebjs*
+.env*
+!.env.example
+Dockerfile
+docker-compose.yaml
+.dockerignore
+.gitignore

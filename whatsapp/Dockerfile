@@ -28,7 +28,7 @@ RUN apt-get update && apt-get install -y \
 # Set Chromium path for Puppeteer/wwebjs
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 ENV CHROMIUM_PATH=/usr/bin/chromium
-
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 
 WORKDIR /app
 
@@ -36,7 +36,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install Node.js dependencies
-RUN npm install
+RUN npm ci --omit=dev
 
 # Copy application source
 COPY . .
