@@ -14,7 +14,6 @@ import dev.matheuscruz.presentation.data.UpdateRecordRequest;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Parameters;
-import io.quarkus.panache.common.Sort;
 import io.quarkus.security.Authenticated;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.transaction.Transactional;
@@ -41,6 +40,8 @@ import org.jboss.resteasy.reactive.RestQuery;
 @Path("/api/records")
 @Authenticated
 public class RecordResource {
+
+    private static final String NEWEST_FIRST = " ORDER BY COALESCE(transactionDate, CAST(createdAt AS LocalDate)) DESC, createdAt DESC, id DESC";
 
     static DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -109,7 +110,7 @@ public class RecordResource {
         long totalRecords = recordRepository.count(query, parameters);
 
         // pagination
-        List<RecordItemResponse> output = recordRepository.find(query, Sort.descending("createdAt", "id"), parameters)
+        List<RecordItemResponse> output = recordRepository.find(query + NEWEST_FIRST, parameters)
                 .page(Page.of(page, limit)).list().stream().map(record -> {
                     String format = record.getCreatedAt().atZone(Record.ZONE).toLocalDate().format(formatter);
                     return new RecordItemResponse(record.getId(), record.getAmount(), record.getDescription(),

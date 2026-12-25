@@ -63,8 +63,14 @@ li {
   white-space: nowrap;
 }
 
-.icon-button {
+.actions {
+  display: flex;
   margin-right: -12px;
+}
+
+li.editing {
+  display: block;
+  padding: 18px 0 22px;
 }
 
 .answers {

@@ -156,6 +156,18 @@ public class RecordResourceTest {
     @Test
     @TestSecurity(user = USER_ID)
     @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should sort by transaction date when a record is older than its creation")
+    void should_sortByTransactionDate_when_recordIsOlderThanItsCreation() {
+        persistRecord(USER_ID, "Rent", "400.00", Transactions.OUT, Categories.FIXED_COSTS);
+        persistRecord(USER_ID);
+
+        assertThat(getRecords("").items()).extracting(RecordItemResponse::description).containsExactly("Rent",
+                "Mercado");
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
     @DisplayName("should return only the category records when category is provided")
     void should_returnOnlyCategoryRecords_when_categoryIsProvided() {
         persistSample();

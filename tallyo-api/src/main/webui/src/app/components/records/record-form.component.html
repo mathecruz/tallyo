@@ -1,0 +1,87 @@
+<form
+  [formGroup]="form"
+  (ngSubmit)="save()"
+  (keydown.escape)="saving() || cancelled.emit()"
+  class="form"
+  [attr.aria-label]="'Editar ' + record().description"
+  novalidate
+>
+  <div>
+    <label for="description">Descrição</label>
+    <input
+      id="description"
+      type="text"
+      maxlength="255"
+      formControlName="description"
+      [appInvalid]="wrong('description')"
+      message="description-message"
+    />
+    @if (wrong("description")) {
+      <p id="description-message" class="error">Digite uma descrição.</p>
+    }
+  </div>
+  <div class="pair">
+    <div>
+      <label for="amount">Valor</label>
+      <p-inputnumber
+        inputId="amount"
+        class="w-full"
+        mode="currency"
+        currency="BRL"
+        locale="pt-BR"
+        [min]="0"
+        formControlName="amount"
+        [appInvalid]="wrong('amount')"
+        message="amount-message"
+      />
+      @if (wrong("amount")) {
+        <p id="amount-message" class="error">Digite o valor.</p>
+      }
+    </div>
+    <div>
+      <label for="transactionDate">Data</label>
+      <input
+        id="transactionDate"
+        type="date"
+        formControlName="transactionDate"
+        [appInvalid]="wrong('transactionDate')"
+        message="transactionDate-message"
+      />
+      @if (wrong("transactionDate")) {
+        <p id="transactionDate-message" class="error">Escolha a data.</p>
+      }
+    </div>
+  </div>
+  <div class="pair">
+    <div>
+      <label for="transaction">Tipo</label>
+      <select id="transaction" formControlName="transaction">
+        <option value="OUT">Saída</option>
+        <option value="IN">Entrada</option>
+      </select>
+    </div>
+    @if (form.controls.transaction.value === "OUT") {
+      <div>
+        <label for="category">Categoria</label>
+        <select id="category" formControlName="category">
+          @for (category of categories; track category.value) {
+            <option [value]="category.value">{{ category.name }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+  <div class="flex gap-2">
+    <button type="submit" class="button small" [disabled]="saving()">
+      {{ saving() ? "Salvando…" : "Salvar" }}
+    </button>
+    <button
+      type="button"
+      class="button quiet small"
+      [disabled]="saving()"
+      (click)="cancelled.emit()"
+    >
+      Cancelar
+    </button>
+  </div>
+</form>
