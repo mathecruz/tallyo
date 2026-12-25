@@ -56,6 +56,7 @@ AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
 OPENAI_API_KEY=
 SECURITY_KEY=
+BOT_API_SECRET=
 INCOMING_MESSAGE_FIFO_URL=
 RECOGNIZED_MESSAGE_FIFO_URL=
 JWT_PUBLIC_KEY=
@@ -73,11 +74,21 @@ The table below explains the purpose of each variable along with suggested examp
 | `AWS_SECRET_ACCESS_KEY`       | Your AWS Secret Access Key                                                                    | `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`                    |
 | `ASSETS_BUCKET`               | The name of the bucket where audio and images will be stored (created via Terraform)          | `my-assets-bucket`                                            |
 | `OPENAI_API_KEY`              | Your OpenAI API key                                                                          | `sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`                 |
-| `SECURITY_KEY`                | Secret key used for AES encryption (must be exactly 16, 24, or 32 characters long, no accents) | `MySuperSecretAESKey12345678901234`                          |
+| `SECURITY_KEY`                | Base64 of the 16, 24 or 32-byte key that encrypts personal data | output of `openssl rand -base64 32` |
+| `BOT_API_SECRET` | Secret shared with the whatsapp application | output of `openssl rand -hex 32` |
 | `INCOMING_MESSAGE_FIFO_URL`  | The URL of the SQS FIFO queue for incoming messages                                          | `https://sqs.us-east-1.amazonaws.com/123456789/incoming-messages.fifo` |
 | `RECOGNIZED_MESSAGE_FIFO_URL` | The URL of the SQS FIFO queue for processed messages                                        | `https://sqs.us-east-1.amazonaws.com/123456789/messages-processed.fifo` |
 | `JWT_PUBLIC_KEY`              | PEM (or PEM contents) of the RSA public key used to verify JWTs                               | `-----BEGIN PUBLIC KEY-----\n...`                             |
 | `JWT_PRIVATE_KEY`             | PEM (or PEM contents) of the RSA private key used to sign JWTs                                | `-----BEGIN PRIVATE KEY-----\n...`                            |
+
+Generate a new JWT key pair for every environment:
+
+```shell
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem
+openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem
+```
+
+⚠️ Never reuse the `privateKey.pem` or the `SECURITY_KEY` defaults found in this repository's Git history: they are public, and anyone could forge logins with them.
 
 4. Execute the application in Dev mode
 
@@ -89,7 +100,7 @@ The table below explains the purpose of each variable along with suggested examp
 
 6. Sign in at <http://localhost:8080>
 
-7. Add the user phone number at <http://localhost:8080/home/user-configs>, this phone number must be set after on `ALLOWED_PHONE_NUMBERS`.
+7. Set the user phone number on `ALLOWED_PHONE_NUMBERS`. Once the whatsapp application is running, open <http://localhost:8080/home/user-configs>, generate a code and send it to the bot from that phone.
 
 ## Configuring and running the whatsapp application
 
@@ -110,7 +121,8 @@ npm install
 | `ASSETS_BUCKET`              | The name of the bucket where audio and images will be stored (created via Terraform)                      | `my-assets-bucket`                                                 |
 | `ALLOWED_PHONE_NUMBERS`                | Comma-separated list of phone numbers allowed to interact with the bot             | `5511999999999,5511888888888`                                  |
 | `OPENAI_API_KEY`             | Your OpenAI API Key used to access GPT and Whisper APIs                                           | `sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`            |
-| `INCOMING_MESSAGE_QUEUE`     | URL of the SQS queue that receives incoming messages                                              | `https://sqs.us-east-1.amazonaws.com/123456789/incoming-messages.fifo`    |
+| `BOT_API_SECRET` | Same value as in tallyo-api | output of `openssl rand -hex 32` |
+| `INCOMING_MESSAGE_FIFO_URL`     | URL of the SQS queue that receives incoming messages                                              | `https://sqs.us-east-1.amazonaws.com/123456789/incoming-messages.fifo`    |
 | `RECOGNIZED_MESSAGE_FIFO_URL` | URL of the SQS FIFO queue where processed messages are sent                                       | `https://sqs.us-east-1.amazonaws.com/123456789/messages-processed.fifo`   |
 
 4. Start the application
@@ -130,7 +142,7 @@ npm run start
 1. Open the sign-up page at [http://localhost:8080/sign-up](http://localhost:8080/sign-up).
 2. Fill out the registration form with your details and submit it.
 3. Log in to your account at [http://localhost:8080](http://localhost:8080).
-4. Add your phone number on the [User Configs page](http://localhost:8080/home/user-configs).  
+4. Confirm your phone number on the [User Configs page](http://localhost:8080/home/user-configs): generate a code and send it to the bot.  
    ⚠️ Make sure the phone number matches one of the values defined in the `ALLOWED_PHONE_NUMBERS` environment variable.
 5. After connected the device with the scanned QR Code, send the following message: `"Achei mil reais no chão da praia"`.
 

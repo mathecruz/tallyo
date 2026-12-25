@@ -90,17 +90,17 @@ WhatsApp audio → whatsapp/src/index.js → OpenAI Whisper transcription
 
 **Image messages → sync path via API**:
 ```
-WhatsApp image → whatsapp/src/index.js → POST /api/messages/image → MessageResource → LangChain4j AI → DB
+WhatsApp image → whatsapp/src/index.js → POST /api/messages/image (X-Tallyo-Bot-Secret) → MessageResource → LangChain4j AI → DB
 ```
 
-`SQS.java` (`infra/queue/SQS.java`) is the scheduler that drives the async path. It dispatches to two operation types: `ADD_TRANSACTION` and `GET_BALANCE`.
+`SQS.java` (`infra/queue/SQS.java`) is the scheduler that drives the async path. It dispatches to two operation types: `ADD_TRANSACTION` and `GET_BALANCE`. Before calling the AI it handles phone confirmation messages (`tallyo 123456`): `User.phoneNumber` only holds numbers confirmed this way, and a number just typed in the app waits in `pendingPhoneNumber`.
 
 ## AI integration
 
 `TextAiService` and `ImageAiService` are LangChain4j `@RegisterAiService` interfaces. The `TextAiService` prompt (in the annotation) defines the full classification logic — it returns a JSON with `operation` and `content`. `ImageAiService` uses the `gpt-4-turbo` model name for vision capabilities. The AI must return one of these operations:
 
 - `ADD_TRANSACTION` — extracts amount, description, type (IN/OUT), category
-- `GET_BALANCE` — uses `GetBalanceTool` (a LangChain4j `@Tool`) to query the DB and respond in Portuguese
+- `GET_BALANCE` — uses `GetBalanceTool` (a LangChain4j `@Tool`) to query the DB and respond in Portuguese. The tool takes the user from `AiUserContext`, never from a model argument
 
 Categories: `GOALS`, `COMFORT`, `FIXED_COSTS`, `PLEASURES`, `FINANCIAL_FREEDOM`, `KNOWLEDGE`
 
@@ -110,7 +110,7 @@ Note: `Record.Builder` enforces that IN transactions get category `NONE`; null c
 
 All Java code lives under `dev.matheuscruz` with three layers:
 
-- `domain/` — JPA entities (`User`, `Record`) and Panache repositories. `User` encrypts `email` and `phoneNumber` at rest via `SecretAttributeConverter` (AES).
+- `domain/` — JPA entities (`User`, `Record`) and Panache repositories. `User` encrypts `email` and phone numbers at rest via `SecretAttributeConverter` (AES-GCM, random IV). Encrypted columns cannot be compared: look users up through `UserRepository`, which uses the HMAC columns (`email_hash`, `phone_number_hash`).
 - `infra/` — AI services (`ai/`), SQS queue processing (`queue/`), security adapters (`security/`), JPA converters (`persistence/`)
 - `presentation/` — JAX-RS resources and request/response DTOs
 
@@ -144,5 +144,7 @@ Maven profiles `openai` (active by default) and `ollama` control which LangChain
 | `OPENAI_API_KEY` | tallyo-api, whatsapp | Required for OpenAI mode |
 | `ALLOWED_PHONE_NUMBERS` | whatsapp `.env.local` | Comma-separated list of allowed numbers |
 | `SECURITY_KEY` | tallyo-api | AES secret (base64, 16/24/32 bytes). No default in any profile: set it in `tallyo-api/.env` for `dev`/`local` (e.g. `openssl rand -base64 16`); tests generate a random one via `RandomSecurityKeyConfigSource`. |
+| `BOT_API_SECRET` | both services | Shared secret for `/api/messages`. Same value on both sides, no default (e.g. `openssl rand -hex 32`); random in tests. |
+| `QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING` | tallyo-api | Set to `true` only behind a reverse proxy that overwrites `X-Forwarded-For`; the rate limits count by client IP. |
 | `JWT_PUBLIC_KEY` / `JWT_PRIVATE_KEY` | tallyo-api | SmallRye JWT keys — required only for the `prod`/`aws` profiles. `dev`/`local` configure no keys, so Quarkus generates a key pair on startup. |
 | `INCOMING_MESSAGE_FIFO_URL` / `RECOGNIZED_MESSAGE_FIFO_URL` | both services | SQS FIFO queue URLs |
