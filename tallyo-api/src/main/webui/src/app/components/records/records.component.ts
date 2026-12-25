@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { categoryName } from '../../categories';
@@ -11,7 +11,7 @@ const DAY = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
 
 @Component({
   selector: 'app-records',
-  imports: [DecimalPipe, RouterLink, RecordFormComponent],
+  imports: [DecimalPipe, NgTemplateOutlet, RouterLink, RecordFormComponent],
   templateUrl: './records.component.html',
   styleUrl: './records.component.scss',
 })
@@ -21,6 +21,7 @@ export class RecordsComponent {
   readonly store = inject(OverviewStore);
 
   readonly sizes = [10, 20, 30];
+  adding = signal(false);
   editing = signal<number | null>(null);
   confirming = signal<number | null>(null);
   deleting = signal(false);
@@ -54,7 +55,26 @@ export class RecordsComponent {
       : categoryName(record.category);
   }
 
+  add() {
+    this.confirming.set(null);
+    this.editing.set(null);
+    this.adding.set(true);
+    focusLater('app-record-form input');
+  }
+
+  cancelAdd() {
+    this.adding.set(false);
+    focusLater('.add');
+  }
+
+  added() {
+    this.adding.set(false);
+    focusRecords();
+    this.store.pick(null);
+  }
+
   edit(id: number, row: HTMLElement) {
+    this.adding.set(false);
     this.confirming.set(null);
     this.editing.set(id);
     setTimeout(() => row.querySelector<HTMLElement>('input')?.focus());
@@ -100,6 +120,10 @@ export class RecordsComponent {
       },
     });
   }
+}
+
+function focusLater(selector: string) {
+  setTimeout(() => document.querySelector<HTMLElement>(selector)?.focus());
 }
 
 export function focusRecords() {

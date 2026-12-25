@@ -3,7 +3,9 @@
   (ngSubmit)="save()"
   (keydown.escape)="saving() || cancelled.emit()"
   class="form"
-  [attr.aria-label]="'Editar ' + record().description"
+  [attr.aria-label]="
+    record() ? 'Editar ' + record()?.description : 'Adicionar lançamento'
+  "
   novalidate
 >
   <div>
@@ -73,7 +75,7 @@
   </div>
   <div class="flex gap-2">
     <button type="submit" class="button small" [disabled]="saving()">
-      {{ saving() ? "Salvando…" : "Salvar" }}
+      {{ saving() ? "Salvando…" : record() ? "Salvar" : "Adicionar" }}
     </button>
     <button
       type="button"
