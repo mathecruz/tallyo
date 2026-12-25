@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { notNumbers, tallyoLocalStorageKey } from './constants';
 
 @Injectable({
@@ -10,7 +10,7 @@ export class TallyoApiService {
   constructor(private readonly httpClient: HttpClient) {}
 
   signIn(value: any): Observable<SignInResponse> {
-    return this.httpClient.post<SignInResponse>('api/sign-in', {
+    return this.httpClient.post<SignInResponse>('/api/sign-in', {
       ...value,
     });
   }
@@ -74,12 +74,16 @@ export class TallyoApiService {
   }
 
   logout() {
-    localStorage.removeItem(tallyoLocalStorageKey);
+    return this.httpClient
+      .post('/api/sign-out', null)
+      .pipe(tap(() => localStorage.removeItem(tallyoLocalStorageKey)));
   }
 }
 
 interface SignInResponse {
-  token: string;
+  id: string;
+  name: string;
+  email: string;
 }
 
 export interface RecordPageResponse {

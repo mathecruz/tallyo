@@ -6,6 +6,7 @@ import { filter, map, startWith } from 'rxjs';
 import { focusRecords } from '../../components/records/records.component';
 import { PromenadeComponent } from '../../components/promenade/promenade.component';
 import { OverviewStore } from '../../overview.store';
+import { ToastService } from '../../services/toast.service';
 import { TallyoApiService } from '../../tallyo-api.service';
 
 @Component({
@@ -18,6 +19,7 @@ import { TallyoApiService } from '../../tallyo-api.service';
 export class HomeComponent {
   private readonly router = inject(Router);
   private readonly tallyoApiService = inject(TallyoApiService);
+  private readonly toast = inject(ToastService);
   readonly store = inject(OverviewStore);
 
   readonly away = toSignal(
@@ -56,7 +58,13 @@ export class HomeComponent {
   }
 
   onLogout() {
-    this.tallyoApiService.logout();
-    this.router.navigate(['/']);
+    this.tallyoApiService.logout().subscribe({
+      next: () => this.router.navigate(['/']),
+      error: () =>
+        this.toast.error(
+          'Você ainda não saiu',
+          'Verifique sua conexão e tente de novo.',
+        ),
+    });
   }
 }

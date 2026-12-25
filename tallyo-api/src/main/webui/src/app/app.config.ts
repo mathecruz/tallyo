@@ -12,7 +12,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { providePrimeNG } from 'primeng/config';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
-import { tokenInterceptor } from './token.interceptor';
+import { csrfInterceptor } from './csrf.interceptor';
 import { TallyoPreset } from './theme';
 
 registerLocaleData(localePt, 'pt-BR');
@@ -32,7 +32,7 @@ export const appConfig: ApplicationConfig = {
         },
       },
     }),
-    provideHttpClient(withInterceptors([tokenInterceptor])),
+    provideHttpClient(withInterceptors([csrfInterceptor])),
     MessageService,
   ],
 };

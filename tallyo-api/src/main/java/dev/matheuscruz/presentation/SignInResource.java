@@ -5,6 +5,7 @@ import dev.matheuscruz.domain.UserRepository;
 import dev.matheuscruz.infra.security.AttemptLimiter;
 import dev.matheuscruz.infra.security.BCryptAdapter;
 import dev.matheuscruz.infra.security.Groups;
+import dev.matheuscruz.infra.security.SessionCookie;
 import dev.matheuscruz.presentation.data.ProblemResponse;
 import dev.matheuscruz.presentation.data.SignInRequest;
 import dev.matheuscruz.presentation.data.SignInResponse;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.jwt.Claims;
 
 @Path("/api/sign-in")
 @PermitAll
@@ -35,14 +37,16 @@ public class SignInResource {
 
     final UserRepository userRepository;
     final AttemptLimiter limiter;
+    final SessionCookie sessionCookie;
     final int limitPerAccount;
     final int limitPerIp;
 
-    public SignInResource(UserRepository userRepository, AttemptLimiter limiter,
+    public SignInResource(UserRepository userRepository, AttemptLimiter limiter, SessionCookie sessionCookie,
             @ConfigProperty(name = "tallyo.rate-limit.sign-in-per-account") int limitPerAccount,
             @ConfigProperty(name = "tallyo.rate-limit.sign-in-per-ip") int limitPerIp) {
         this.userRepository = userRepository;
         this.limiter = limiter;
+        this.sessionCookie = sessionCookie;
         this.limitPerAccount = limitPerAccount;
         this.limitPerIp = limitPerIp;
     }
@@ -70,9 +74,11 @@ public class SignInResource {
         limiter.reset(accountKey);
 
         User user = found.get();
-        String token = Jwt.upn(user.getId()).groups(Set.of(Groups.USER.groupName())).expiresIn(SESSION_VALIDITY).sign();
+        String token = Jwt.upn(user.getId()).groups(Set.of(Groups.USER.groupName()))
+                .claim(Claims.jti, UUID.randomUUID().toString()).expiresIn(SESSION_VALIDITY).sign();
 
-        return Response.ok(new SignInResponse(token, user.getId(), user.fullName(), user.getEmail())).build();
+        return Response.ok(new SignInResponse(user.getId(), user.fullName(), user.getEmail()))
+                .cookie(sessionCookie.create(token, SESSION_VALIDITY)).build();
     }
 
 }
