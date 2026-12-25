@@ -26,6 +26,7 @@ export class TallyoApiService {
   signUp(value: any) {
     return this.httpClient.post('/api/sign-up', {
       ...value,
+      phoneNumber: (value.phoneNumber || '').replace(notNumbers, ''),
     });
   }
 
