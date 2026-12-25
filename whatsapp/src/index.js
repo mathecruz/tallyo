@@ -162,7 +162,7 @@ client.on("message", async (message) => {
         }
         await handleMediaMessage(message, media, sender)
     } else {
-        await handleTextMessage(message, sender)
+        await sendToIncomingQueue(message, sender, message.body)
     }
 })
 
@@ -174,8 +174,9 @@ function generateSimpleAudioName() {
  *
  * @param {WAWebJS.Message} message
  * @param {String} sender
+ * @param {String} text
  */
-async function handleTextMessage(message, sender) {
+async function sendToIncomingQueue(message, sender, text) {
     const messageId = message.id.id
 
     await sqsClient.send(
@@ -188,7 +189,7 @@ async function handleTextMessage(message, sender) {
                 kind: "TEXT",
                 messageId,
                 status: "READ",
-                messageBody: message.body,
+                messageBody: text,
             }),
         })
     )
@@ -208,7 +209,7 @@ async function handleMediaMessage(message, media, sender) {
     }
 
     if (mimetype === "audio/ogg; codecs=opus") {
-        await handleAudioMessage(message, media)
+        await handleAudioMessage(message, media, sender)
     } else if (mimetype === "image/jpeg") {
         await handleImageMessage(message, media)
     }
@@ -244,10 +245,10 @@ async function handleImageMessage(message, media) {
  *
  * @param {WAWebJS.Message} message
  * @param {WAWebJS.MessageMedia} media
+ * @param {String} sender
  */
-async function handleAudioMessage(message, media) {
+async function handleAudioMessage(message, media, sender) {
     const buffer = Buffer.from(media.data, "base64")
-    const contact = await message.getContact()
     const audioPath = path.join(tmpdir(), generateSimpleAudioName())
     let transcription
 
@@ -270,23 +271,10 @@ async function handleAudioMessage(message, media) {
     }
 
     try {
-        const { data } = await tallyoApiClient.post("/api/messages", {
-            from: contact.id.user,
-            message: transcription.text,
-        })
-        const chat = await message.getChat()
-
-        const content = JSON.parse(data.content)
-
-        await sendRecordResult(chat, {
-            amount: content.amount,
-            description: content.description,
-            type: content.type,
-            withError: content.withError,
-        })
+        await sendToIncomingQueue(message, sender, transcription.text)
     } catch (err) {
-        console.error(err)
-        await chat.sendMessage(messages.sorryNotRegistered)
+        console.error("error while sending transcription to SQS", err)
+        await message.reply(messages.sorryNotRegistered)
     }
 }
 

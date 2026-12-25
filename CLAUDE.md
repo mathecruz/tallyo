@@ -81,11 +81,11 @@ WhatsApp text → whatsapp/src/index.js → SQS (incoming FIFO queue)
                               whatsapp/src/index.js → reply to user
 ```
 
-**Audio messages → sync path via Whisper + API**:
+**Audio messages → Whisper, then the async SQS path**:
 ```
 WhatsApp audio → whatsapp/src/index.js → OpenAI Whisper transcription
                                               ↓
-                              POST /api/messages → MessageResource → LangChain4j AI → DB
+                              SQS (incoming FIFO queue) → same path as text messages
 ```
 
 **Image messages → sync path via API**:
