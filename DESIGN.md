@@ -169,7 +169,7 @@ The three colors of the logo (blue, green and the navy of its lettering) on near
 - **Brick** (`error`): invalid fields and messages about something that failed.
 
 ### Named Rules
-**The Logo Palette Rule.** The large areas of color (waves, sea, shore) use only the navy, blue and green of the logo. The logo file itself stays as it is.
+**The Logo Palette Rule.** The large areas of color (waves, sea, shore) use only the navy, blue and green of the logo. The logo is a speech balloon laid with the same waves: sea on top, a navy wave, green shore at the bottom.
 
 **The Wet Stone Rule.** Selection turns navy stone to water: the wave becomes `sea`, and its name becomes `sea` with a 2px underline. Pointing, focusing and picking use the same change.
 
@@ -284,4 +284,4 @@ The signature component. It is both the chart and the filter.
 - **Don't** color spending red or income green.
 - **Don't** add drop shadows, gradients as decoration, or a corner radius outside the three in use (10px, 12px, 28px).
 - **Don't** give each category its own color; waves differ by thickness, position and name.
-- **Don't** recolor or redraw the logo; the pavement follows the logo, not the other way round.
+- **Don't** recolor or redraw the logo; its balloon already carries the waves of the pavement, in the same three colors.

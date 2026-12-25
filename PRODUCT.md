@@ -37,7 +37,7 @@ The entry happens in the conversation the person already has open. The web app i
 
 ## Brand Commitments
 
-- Name in lowercase: tallyo. Logo files in `tallyo-api/src/main/webui/public/` (`brandmarker.svg`, `brand.svg`).
+- Name in lowercase: tallyo. Logo files in `tallyo-api/src/main/webui/public/` (`brandmarker.svg` with the name, `brand.svg` symbol only), both made from `docs/images/tallyo.svg`.
 - Rente Finance (`~/workspace/rente`) is the reference for level of care and organization, not for its look.
 
 ## Evidence on Hand
