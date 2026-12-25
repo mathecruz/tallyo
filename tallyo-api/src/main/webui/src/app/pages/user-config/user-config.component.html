@@ -43,3 +43,29 @@
     {{ saving() ? "Salvando…" : "Salvar telefone" }}
   </button>
 </form>
+@if (pendingPhoneNumber()) {
+  <section class="confirmation" aria-labelledby="confirmation-title">
+    <h2 id="confirmation-title">Confirme seu telefone</h2>
+    <p>
+      O tallyo só registra suas mensagens depois que você confirmar que o número
+      é seu.
+    </p>
+    <div aria-live="polite">
+      @if (verification(); as current) {
+        <p>
+          Do número que você cadastrou, envie esta mensagem para o tallyo no
+          WhatsApp até {{ current.expiresAt | date: "HH:mm" }}:
+        </p>
+        <p class="code">{{ current.message }}</p>
+      }
+    </div>
+    <button
+      type="button"
+      class="button"
+      (click)="requestCode()"
+      [disabled]="requestingCode()"
+    >
+      {{ verification() ? "Gerar outro código" : "Gerar código" }}
+    </button>
+  </section>
+}

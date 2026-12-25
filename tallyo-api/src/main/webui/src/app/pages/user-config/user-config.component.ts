@@ -5,15 +5,20 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { DatePipe } from '@angular/common';
 import { InputMask } from 'primeng/inputmask';
 import { finalize } from 'rxjs';
 import { InvalidDirective } from '../../invalid.directive';
 import { ToastService } from '../../services/toast.service';
-import { TallyoApiService } from '../../tallyo-api.service';
+import {
+  PhoneVerificationResponse,
+  TallyoApiService,
+  UserInfo,
+} from '../../tallyo-api.service';
 
 @Component({
   selector: 'app-user-config',
-  imports: [InputMask, InvalidDirective, ReactiveFormsModule],
+  imports: [DatePipe, InputMask, InvalidDirective, ReactiveFormsModule],
   templateUrl: './user-config.component.html',
   styleUrl: './user-config.component.scss',
 })
@@ -24,6 +29,9 @@ export class UserConfigComponent {
 
   loaded = signal(false);
   saving = signal(false);
+  pendingPhoneNumber = signal<string | null>(null);
+  verification = signal<PhoneVerificationResponse | null>(null);
+  requestingCode = signal(false);
   form = this.formBuilder.group({
     email: new FormControl({ value: '', disabled: true }),
     firstName: new FormControl({ value: '', disabled: true }),
@@ -33,13 +41,8 @@ export class UserConfigComponent {
 
   constructor() {
     this.tallyoApiService.userInfo().subscribe({
-      next: (response: any) => {
-        this.form.patchValue({
-          email: response.email,
-          firstName: response.firstName,
-          lastName: response.lastName,
-          phoneNumber: response.phoneNumber,
-        });
+      next: (user) => {
+        this.show(user);
         this.loaded.set(true);
       },
       error: () =>
@@ -48,6 +51,32 @@ export class UserConfigComponent {
           'Atualize a página para tentar de novo.',
         ),
     });
+  }
+
+  private show(user: UserInfo) {
+    this.form.patchValue({
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phoneNumber: user.pendingPhoneNumber ?? user.phoneNumber,
+    });
+    this.pendingPhoneNumber.set(user.pendingPhoneNumber);
+    this.verification.set(null);
+  }
+
+  requestCode() {
+    this.requestingCode.set(true);
+    this.tallyoApiService
+      .startPhoneVerification()
+      .pipe(finalize(() => this.requestingCode.set(false)))
+      .subscribe({
+        next: (verification) => this.verification.set(verification),
+        error: (err) =>
+          this.toast.error(
+            'O código não foi gerado',
+            err.error?.message ?? 'Verifique sua conexão e tente de novo.',
+          ),
+      });
   }
 
   update() {
@@ -69,12 +98,19 @@ export class UserConfigComponent {
       })
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-        next: () =>
-          this.toast.success('Tudo certo', 'Seu telefone foi atualizado.'),
-        error: () =>
+        next: (user) => {
+          this.show(user);
+          this.toast.success(
+            'Tudo certo',
+            user.pendingPhoneNumber
+              ? 'Falta confirmar o telefone pelo WhatsApp.'
+              : 'Seu telefone foi salvo.',
+          );
+        },
+        error: (err) =>
           this.toast.error(
             'O telefone não foi salvo',
-            'Verifique sua conexão e tente de novo.',
+            err.error?.message ?? 'Verifique sua conexão e tente de novo.',
           ),
       });
   }

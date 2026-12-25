@@ -350,6 +350,7 @@ async function findChatByUser(userId) {
 async function handleMessageByCommandName(chat, data) {
     switch (data.kind) {
         case "GET_BALANCE":
+        case "NOTICE":
             await chat.sendMessage(data.content.message)
             break
 

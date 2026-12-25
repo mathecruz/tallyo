@@ -8,7 +8,7 @@ import { Router, RouterLink } from '@angular/router';
   styleUrl: './registered.component.scss',
 })
 export class RegisteredComponent implements OnInit, OnDestroy {
-  time = signal(3);
+  time = signal(8);
   router = inject(Router);
   private interval?: ReturnType<typeof setInterval>;
 

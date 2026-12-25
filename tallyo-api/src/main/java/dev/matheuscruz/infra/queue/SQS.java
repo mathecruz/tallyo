@@ -16,6 +16,7 @@ import dev.matheuscruz.infra.ai.data.RecognizedTransaction;
 import dev.matheuscruz.infra.ai.data.SimpleMessage;
 import dev.matheuscruz.infra.outbox.OutboxMessage;
 import dev.matheuscruz.infra.outbox.OutboxMessageRepository;
+import dev.matheuscruz.infra.phone.PhoneVerification;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.smallrye.reactive.messaging.annotations.Blocking;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -36,13 +37,20 @@ public class SQS {
     final UserRepository userRepository;
     final OutboxMessageRepository outboxMessageRepository;
     final AiUserContext aiUserContext;
+    final PhoneVerification phoneVerification;
     final String recognizedQueueUrl;
     final Logger logger = Logger.getLogger(SQS.class);
 
     private static final ObjectReader INCOMING_MESSAGE_READER = new ObjectMapper().readerFor(IncomingMessage.class);
 
+    private static final String NOTICE = "NOTICE";
+    private static final String PHONE_CONFIRMED = "Telefone confirmado ✅ Agora é só me contar seus gastos e ganhos.";
+    private static final String INVALID_CODE = "Código inválido ou vencido. Gere outro em Dados pessoais, no tallyo.";
+    private static final String PHONE_NOT_LINKED = "Este número ainda não está ligado a uma conta. Entre no tallyo e confirme seu telefone em Dados pessoais.";
+
     public SQS(ObjectMapper objectMapper, TextAiService aiService, RecordRepository recordRepository,
             UserRepository userRepository, OutboxMessageRepository outboxMessageRepository, AiUserContext aiUserContext,
+            PhoneVerification phoneVerification,
             @ConfigProperty(name = "whatsapp.recognized-message.queue-url") String recognizedQueueUrl) {
 
         this.objectMapper = objectMapper;
@@ -51,6 +59,7 @@ public class SQS {
         this.userRepository = userRepository;
         this.outboxMessageRepository = outboxMessageRepository;
         this.aiUserContext = aiUserContext;
+        this.phoneVerification = phoneVerification;
         this.recognizedQueueUrl = recognizedQueueUrl;
     }
 
@@ -65,11 +74,19 @@ public class SQS {
             return message.ack();
         }
 
+        Optional<String> verificationCode = phoneVerification.codeFrom(incomingMessage.messageBody());
+        if (verificationCode.isPresent()) {
+            boolean confirmed = phoneVerification.confirm(incomingMessage.sender(), verificationCode.get());
+            sendNotice(incomingMessage, confirmed ? PHONE_CONFIRMED : INVALID_CODE);
+            return message.ack();
+        }
+
         Optional<User> user = this.userRepository.findByPhoneNumber(incomingMessage.sender());
 
         if (user.isEmpty()) {
-            logger.error("User not found.");
-            return message.nack(new RuntimeException("User not found for message: " + incomingMessage.messageId()));
+            logger.warnf("Message %s came from a number that is not linked to an account", incomingMessage.messageId());
+            sendNotice(incomingMessage, PHONE_NOT_LINKED);
+            return message.ack();
         }
 
         try {
@@ -129,6 +146,14 @@ public class SQS {
         QuarkusTransaction.requiringNew().run(() -> outboxMessageRepository.persist(outboxMessage));
 
         logger.infof("Message %s processed as GET_BALANCE", message.messageId());
+    }
+
+    private void sendNotice(IncomingMessage message, String text) {
+        SimpleMessageProcessed notice = new SimpleMessageProcessed(NOTICE, message.messageId(), MessageStatus.PROCESSED,
+                message.sender(), new SimpleMessage(text));
+        OutboxMessage outboxMessage = new OutboxMessage(serialize(notice), recognizedQueueUrl, message.sender());
+
+        QuarkusTransaction.requiringNew().run(() -> outboxMessageRepository.persist(outboxMessage));
     }
 
     private String serialize(Object message) {

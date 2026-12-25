@@ -43,7 +43,7 @@ export class TallyoApiService {
     }
 
     const user = JSON.parse(data);
-    return this.httpClient.put('/api/users', {
+    return this.httpClient.put<UserInfo>('/api/users', {
       id: user.id,
       firstName: updateUser.firstName,
       lastName: updateUser.lastName,
@@ -58,7 +58,7 @@ export class TallyoApiService {
       throw new Error();
     }
     const user = JSON.parse(data);
-    return this.httpClient.get(`/api/users/${user.id}`);
+    return this.httpClient.get<UserInfo>(`/api/users/${user.id}`);
   }
 
   createRecord(record: RecordData) {
@@ -78,12 +78,35 @@ export class TallyoApiService {
       .post('/api/sign-out', null)
       .pipe(tap(() => localStorage.removeItem(tallyoLocalStorageKey)));
   }
+
+  startPhoneVerification() {
+    return this.httpClient.post<PhoneVerificationResponse>(
+      '/api/users/phone-verification',
+      null,
+    );
+  }
 }
 
 interface SignInResponse {
   id: string;
   name: string;
   email: string;
+}
+
+export interface UserInfo {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string | null;
+  /** Typed in by the user but not confirmed from WhatsApp yet */
+  pendingPhoneNumber: string | null;
+}
+
+export interface PhoneVerificationResponse {
+  /** What the user must send to the bot */
+  message: string;
+  expiresAt: string;
 }
 
 export interface RecordPageResponse {
