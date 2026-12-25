@@ -4,13 +4,14 @@ import { RouterLink } from '@angular/router';
 import { categoryName } from '../../categories';
 import { OverviewStore } from '../../overview.store';
 import { ToastService } from '../../services/toast.service';
+import { RecordFormComponent } from './record-form.component';
 import { RecordResponseItem, TallyoApiService } from '../../tallyo-api.service';
 
 const DAY = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
 
 @Component({
   selector: 'app-records',
-  imports: [DecimalPipe, RouterLink],
+  imports: [DecimalPipe, RouterLink, RecordFormComponent],
   templateUrl: './records.component.html',
   styleUrl: './records.component.scss',
 })
@@ -20,6 +21,7 @@ export class RecordsComponent {
   readonly store = inject(OverviewStore);
 
   readonly sizes = [10, 20, 30];
+  editing = signal<number | null>(null);
   confirming = signal<number | null>(null);
   deleting = signal(false);
 
@@ -30,7 +32,8 @@ export class RecordsComponent {
   days = computed(() => {
     const days = new Map<string, RecordResponseItem[]>();
     for (const item of this.store.data()?.items ?? []) {
-      days.set(item.createdAt, [...(days.get(item.createdAt) ?? []), item]);
+      const date = item.transactionDate;
+      days.set(date, [...(days.get(date) ?? []), item]);
     }
     return [...days].map(([date, items]) => ({ name: dayName(date), items }));
   });
@@ -51,14 +54,32 @@ export class RecordsComponent {
       : categoryName(record.category);
   }
 
+  edit(id: number, row: HTMLElement) {
+    this.confirming.set(null);
+    this.editing.set(id);
+    setTimeout(() => row.querySelector<HTMLElement>('input')?.focus());
+  }
+
+  cancelEdit(row: HTMLElement) {
+    this.editing.set(null);
+    setTimeout(() => row.querySelector<HTMLElement>('.edit')?.focus());
+  }
+
+  saved() {
+    this.editing.set(null);
+    focusRecords();
+    this.store.load();
+  }
+
   ask(id: number, row: HTMLElement) {
+    this.editing.set(null);
     this.confirming.set(id);
     setTimeout(() => row.querySelector<HTMLElement>('.keep')?.focus());
   }
 
   keep(row: HTMLElement) {
     this.confirming.set(null);
-    setTimeout(() => row.querySelector<HTMLElement>('.icon-button')?.focus());
+    setTimeout(() => row.querySelector<HTMLElement>('.remove')?.focus());
   }
 
   deleteRecord(id: number) {
@@ -92,7 +113,7 @@ export function focusRecords() {
 }
 
 function dayName(date: string) {
-  const [day, month, year] = date.split('/').map(Number);
+  const [year, month, day] = date.split('-').map(Number);
   const name = DAY.format(new Date(year, month - 1, day));
   return year === new Date().getFullYear() ? name : `${name} de ${year}`;
 }

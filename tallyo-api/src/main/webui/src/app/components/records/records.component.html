@@ -31,8 +31,14 @@
       <h2>{{ day.name }}</h2>
       <ul>
         @for (record of day.items; track record.id) {
-          <li #row [class.asking]="confirming() === record.id">
-            @if (confirming() === record.id) {
+          <li #row [class.editing]="editing() === record.id">
+            @if (editing() === record.id) {
+              <app-record-form
+                [record]="record"
+                (saved)="saved()"
+                (cancelled)="cancelEdit(row)"
+              />
+            } @else if (confirming() === record.id) {
               <p class="what">
                 <strong>Excluir “{{ record.description }}”?</strong>
                 <small
@@ -75,14 +81,24 @@
                   }}{{ record.amount | number: "1.2-2" }}
                 }
               </span>
-              <button
-                type="button"
-                class="icon-button"
-                [attr.aria-label]="'Excluir ' + record.description"
-                (click)="ask(record.id, row)"
-              >
-                <i class="pi pi-trash" aria-hidden="true"></i>
-              </button>
+              <span class="actions">
+                <button
+                  type="button"
+                  class="icon-button edit"
+                  [attr.aria-label]="'Editar ' + record.description"
+                  (click)="edit(record.id, row)"
+                >
+                  <i class="pi pi-pencil" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button remove"
+                  [attr.aria-label]="'Excluir ' + record.description"
+                  (click)="ask(record.id, row)"
+                >
+                  <i class="pi pi-trash" aria-hidden="true"></i>
+                </button>
+              </span>
             }
           </li>
         }
