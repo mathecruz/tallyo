@@ -354,7 +354,7 @@
     "rules": [
       {
         "name": "The Logo Palette Rule",
-        "body": "The large areas of color (waves, sea, shore) use only the navy, blue and green of the logo. The logo file itself stays as it is.",
+        "body": "The large areas of color (waves, sea, shore) use only the navy, blue and green of the logo. The logo is a speech balloon laid with the same waves: sea on top, a navy wave, green shore at the bottom.",
         "section": "colors"
       },
       {
@@ -404,7 +404,7 @@
       "Don't color spending red or income green.",
       "Don't add drop shadows, gradients as decoration, or a corner radius outside the three in use (10px, 12px, 28px).",
       "Don't give each category its own color; waves differ by thickness, position and name.",
-      "Don't recolor or redraw the logo; the pavement follows the logo, not the other way round."
+      "Don't recolor or redraw the logo; its balloon already carries the waves of the pavement, in the same three colors."
     ]
   }
 }
