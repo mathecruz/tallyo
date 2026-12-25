@@ -83,6 +83,11 @@ const messages = {
 const getAllowedUsers = () =>
     process.env.ALLOWED_PHONE_NUMBERS.split(",").filter(Boolean)
 
+/**
+ * @param {String} phoneNumber
+ */
+const maskPhoneNumber = (phoneNumber) => `***${phoneNumber.slice(-4)}`
+
 const client = new Client({
     clientId: "tallyo-bot",
     authStrategy: new LocalAuth({ dataPath: "wwebjs-auth" }),
@@ -145,7 +150,7 @@ client.on("message", async (message) => {
     if (!users.includes(sender)) {
         console.log(
             "This number is not authorized to communicate with the bot:",
-            sender
+            maskPhoneNumber(sender)
         )
         return
     }
@@ -308,7 +313,9 @@ const consumer = Consumer.create({
             const chat = await findChatByUser(data.user)
 
             if (!chat) {
-                console.warn(`Chat not found for user: ${data.user}`)
+                console.warn(
+                    `Chat not found for user: ${maskPhoneNumber(data.user)}`
+                )
                 return sqsMessage
             }
 

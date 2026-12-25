@@ -69,7 +69,7 @@ public class SQS {
 
         if (user.isEmpty()) {
             logger.error("User not found.");
-            return message.nack(new RuntimeException("User not found for phone: " + incomingMessage.sender()));
+            return message.nack(new RuntimeException("User not found for message: " + incomingMessage.messageId()));
         }
 
         try {
@@ -88,10 +88,7 @@ public class SQS {
         for (RecognizedOperation recognizedOperation : allRecognizedOperations.all()) {
             switch (recognizedOperation.operation()) {
                 case AiOperations.ADD_TRANSACTION -> processAddTransactionMessage(user, message, recognizedOperation);
-                case AiOperations.GET_BALANCE -> {
-                    logger.info("Processing GET_BALANCE operation" + recognizedOperation.recognizedTransaction());
-                    processSimpleMessage(user, message, recognizedOperation);
-                }
+                case AiOperations.GET_BALANCE -> processSimpleMessage(user, message, recognizedOperation);
                 default -> logger.warnf("Unknown operation type: %s", recognizedOperation.operation());
             }
         }
@@ -121,7 +118,6 @@ public class SQS {
     }
 
     private void processSimpleMessage(User user, IncomingMessage message, RecognizedOperation recognizedOperation) {
-        logger.infof("Processing simple message for user %s", recognizedOperation.recognizedTransaction());
         SimpleMessage response = new SimpleMessage(recognizedOperation.recognizedTransaction().description());
 
         SimpleMessageProcessed processed = new SimpleMessageProcessed(AiOperations.GET_BALANCE.commandName(),
