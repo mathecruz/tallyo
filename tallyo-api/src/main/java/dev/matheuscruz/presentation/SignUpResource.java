@@ -4,6 +4,7 @@ import dev.matheuscruz.domain.User;
 import dev.matheuscruz.domain.UserRepository;
 import dev.matheuscruz.infra.security.AttemptLimiter;
 import dev.matheuscruz.infra.security.BCryptAdapter;
+import dev.matheuscruz.presentation.data.PhoneNumber;
 import dev.matheuscruz.presentation.data.ProblemResponse;
 import io.quarkus.logging.Log;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -12,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -52,7 +54,7 @@ public class SignUpResource {
         }
 
         User user = User.create(req.email(), BCryptAdapter.encrypt(req.password()), req.firstName(), req.lastName(),
-                req.phoneNumber());
+                PhoneNumber.normalize(req.phoneNumber()));
 
         QuarkusTransaction.requiringNew().run(() -> this.userRepository.persistAndFlush(user));
 
@@ -60,8 +62,10 @@ public class SignUpResource {
                 .build();
     }
 
-    public record SignUpRequest(@NotBlank @Email String email, @NotBlank @Size(min = 8, max = 32) String password,
-            @NotBlank String firstName, @NotBlank String lastName, @NotBlank String phoneNumber) {
+    public record SignUpRequest(@NotBlank @Email @Size(max = 254) String email,
+            @NotBlank @Size(min = 8, max = 32) String password, @NotBlank @Size(max = 255) String firstName,
+            @NotBlank @Size(max = 255) String lastName,
+            @NotBlank @Pattern(regexp = PhoneNumber.PATTERN) String phoneNumber) {
     }
 
     public record SignUpResponse(String id, String email) {

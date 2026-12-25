@@ -1,5 +1,6 @@
 package dev.matheuscruz.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import dev.matheuscruz.infra.persistence.UserLookupHashListener;
 import dev.matheuscruz.infra.persistence.converters.SecretAttributeConverter;
 import jakarta.persistence.Column;
@@ -27,6 +28,7 @@ public class User {
     @Column(name = "email_hash", unique = true)
     private String emailHash;
 
+    @JsonIgnore
     private String password;
 
     @Column(name = "first_name")
