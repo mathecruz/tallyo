@@ -1,6 +1,7 @@
 package dev.matheuscruz.presentation;
 
 import dev.matheuscruz.domain.AmountAndTypeOnly;
+import dev.matheuscruz.domain.Categories;
 import dev.matheuscruz.domain.Record;
 import dev.matheuscruz.domain.RecordRepository;
 import dev.matheuscruz.domain.Transactions;
@@ -12,6 +13,7 @@ import dev.matheuscruz.presentation.data.RecordItemResponse;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Parameters;
+import io.quarkus.panache.common.Sort;
 import io.quarkus.security.Authenticated;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.validation.Valid;
@@ -74,16 +76,24 @@ public class RecordResource {
     }
 
     @GET
-    public Response getRecords(@RestQuery("page") String p, @RestQuery("limit") String l) {
+    public Response getRecords(@RestQuery("page") String p, @RestQuery("limit") String l,
+            @RestQuery("category") Categories category) {
 
-        int page = Integer.parseInt(Optional.of(p).orElse("0"));
-        int limit = Integer.parseInt(Optional.of(l).orElse("10"));
+        int page = Integer.parseInt(Optional.ofNullable(p).orElse("0"));
+        int limit = Integer.parseInt(Optional.ofNullable(l).orElse("10"));
+
+        String query = "userId = :userId";
+        Parameters parameters = Parameters.with("userId", upn);
+        if (category != null) {
+            query += " AND category = :category AND transaction = :transaction";
+            parameters.and("category", category).and("transaction", Transactions.OUT);
+        }
 
         // TODO: https://github.com/mathecruz/tallyo/issues/125
-        long totalRecords = recordRepository.count("userId = :userId", Parameters.with("userId", upn));
+        long totalRecords = recordRepository.count(query, parameters);
 
         // pagination
-        List<RecordItemResponse> output = recordRepository.find("userId = :userId", Parameters.with("userId", upn))
+        List<RecordItemResponse> output = recordRepository.find(query, Sort.descending("createdAt", "id"), parameters)
                 .page(Page.of(page, limit)).list().stream().map(record -> {
                     String format = record.getCreatedAt().atZone(ZoneId.of("America/Sao_Paulo")).toLocalDate()
                             .format(formatter);
@@ -102,6 +112,6 @@ public class RecordResource {
                 .reduce(BigDecimal::add);
 
         return Response.ok(new PageRecord(output, totalRecords, totalExpenses.orElse(BigDecimal.ZERO),
-                totalIn.orElse(BigDecimal.ZERO))).build();
+                totalIn.orElse(BigDecimal.ZERO), recordRepository.getExpensesByCategory(upn))).build();
     }
 }

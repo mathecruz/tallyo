@@ -15,4 +15,13 @@ public class RecordRepository implements PanacheRepository<Record> {
                 Parameters.with("userId", userId)).project(AmountAndTypeOnly.class).list();
     }
 
+    public List<CategoryTotal> getExpensesByCategory(String userId) {
+        return find("""
+                select r.category, sum(r.amount) from Record as r
+                where r.userId = :userId and r.transaction = :transaction
+                group by r.category order by sum(r.amount) desc
+                """, Parameters.with("userId", userId).and("transaction", Transactions.OUT))
+                .project(CategoryTotal.class).list();
+    }
+
 }
