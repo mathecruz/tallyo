@@ -2,32 +2,47 @@ package dev.matheuscruz.presentation;
 
 import dev.matheuscruz.domain.User;
 import dev.matheuscruz.domain.UserRepository;
-import dev.matheuscruz.infra.security.AESAdapter;
+import dev.matheuscruz.infra.security.AttemptLimiter;
 import dev.matheuscruz.infra.security.BCryptAdapter;
 import dev.matheuscruz.presentation.data.ProblemResponse;
 import io.quarkus.logging.Log;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @Path("/api/sign-up")
 public class SignUpResource {
 
-    UserRepository userRepository;
-    AESAdapter aesAdapter;
+    final UserRepository userRepository;
+    final AttemptLimiter limiter;
+    final int limitPerIp;
 
-    public SignUpResource(UserRepository userRepository, AESAdapter aesAdapter) {
+    public SignUpResource(UserRepository userRepository, AttemptLimiter limiter,
+            @ConfigProperty(name = "tallyo.rate-limit.sign-up-per-ip") int limitPerIp) {
         this.userRepository = userRepository;
-        this.aesAdapter = aesAdapter;
+        this.limiter = limiter;
+        this.limitPerIp = limitPerIp;
     }
 
     @POST
-    public Response signUp(@Valid SignUpRequest req) {
+    public Response signUp(@NotNull @Valid SignUpRequest req, @Context HttpServerRequest http) {
+        // the 409 below tells whether an e-mail has an account, so it must not be cheap to probe
+        if (!limiter.tryAcquire("sign-up:ip:" + http.remoteAddress().hostAddress(), limitPerIp)) {
+            return Response.status(Response.Status.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, limiter.window().toSeconds())
+                    .entity(new ProblemResponse("Muitas tentativas. Aguarde alguns minutos e tente de novo.")).build();
+        }
+
         Log.info("congratulations! we are creating a new user");
 
         boolean exists = this.userRepository.existsByEmail(req.email());
@@ -39,9 +54,7 @@ public class SignUpResource {
         User user = User.create(req.email(), BCryptAdapter.encrypt(req.password()), req.firstName(), req.lastName(),
                 req.phoneNumber());
 
-        QuarkusTransaction.requiringNew().run(() -> {
-            this.userRepository.persist(user);
-        });
+        QuarkusTransaction.requiringNew().run(() -> this.userRepository.persistAndFlush(user));
 
         return Response.status(Response.Status.CREATED).entity(new SignUpResponse(user.getId(), user.getEmail()))
                 .build();

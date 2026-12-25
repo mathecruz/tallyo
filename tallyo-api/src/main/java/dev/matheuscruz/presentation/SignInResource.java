@@ -2,45 +2,77 @@ package dev.matheuscruz.presentation;
 
 import dev.matheuscruz.domain.User;
 import dev.matheuscruz.domain.UserRepository;
+import dev.matheuscruz.infra.security.AttemptLimiter;
 import dev.matheuscruz.infra.security.BCryptAdapter;
 import dev.matheuscruz.infra.security.Groups;
+import dev.matheuscruz.presentation.data.ProblemResponse;
 import dev.matheuscruz.presentation.data.SignInRequest;
 import dev.matheuscruz.presentation.data.SignInResponse;
 import io.smallrye.jwt.build.Jwt;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
-import jakarta.ws.rs.ForbiddenException;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @Path("/api/sign-in")
 @PermitAll
 public class SignInResource {
 
-    UserRepository userRepository;
+    private static final Duration SESSION_VALIDITY = Duration.ofDays(1);
 
-    public SignInResource(UserRepository userRepository) {
+    // checked when the e-mail has no account, so both failures take the same time
+    private static final String UNKNOWN_USER_HASH = BCryptAdapter.encrypt(UUID.randomUUID().toString());
+
+    final UserRepository userRepository;
+    final AttemptLimiter limiter;
+    final int limitPerAccount;
+    final int limitPerIp;
+
+    public SignInResource(UserRepository userRepository, AttemptLimiter limiter,
+            @ConfigProperty(name = "tallyo.rate-limit.sign-in-per-account") int limitPerAccount,
+            @ConfigProperty(name = "tallyo.rate-limit.sign-in-per-ip") int limitPerIp) {
         this.userRepository = userRepository;
+        this.limiter = limiter;
+        this.limitPerAccount = limitPerAccount;
+        this.limitPerIp = limitPerIp;
     }
 
     @POST
-    public Response signIn(@Valid SignInRequest req) {
+    public Response signIn(@NotNull @Valid SignInRequest req, @Context HttpServerRequest http) {
+        String ipKey = "sign-in:ip:" + http.remoteAddress().hostAddress();
+        String accountKey = "sign-in:account:" + req.email();
 
-        User user = userRepository.findByEmail(req.email()).orElseThrow(ForbiddenException::new);
+        if (!limiter.tryAcquire(ipKey, limitPerIp) || !limiter.tryAcquire(accountKey, limitPerAccount)) {
+            return Response.status(Response.Status.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, limiter.window().toSeconds())
+                    .entity(new ProblemResponse("Muitas tentativas. Aguarde alguns minutos e tente de novo.")).build();
+        }
 
-        Boolean checked = BCryptAdapter.checkPassword(req.password(), user.getPassword());
+        Optional<User> found = userRepository.findByEmail(req.email());
+        boolean matches = BCryptAdapter.checkPassword(req.password(),
+                found.map(User::getPassword).orElse(UNKNOWN_USER_HASH));
 
-        if (!checked) {
+        if (found.isEmpty() || !matches) {
             return Response.status(Response.Status.UNAUTHORIZED).build();
         }
 
-        String token = Jwt.upn(user.getId()).groups(Set.of(Groups.USER.groupName())).expiresIn(Duration.ofDays(1))
-                .sign();
+        limiter.release(ipKey);
+        limiter.reset(accountKey);
 
-        return Response.ok(new SignInResponse(token, user.getId(), user.fullName(), req.email())).build();
+        User user = found.get();
+        String token = Jwt.upn(user.getId()).groups(Set.of(Groups.USER.groupName())).expiresIn(SESSION_VALIDITY).sign();
+
+        return Response.ok(new SignInResponse(token, user.getId(), user.fullName(), user.getEmail())).build();
     }
 
 }

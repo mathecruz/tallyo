@@ -15,7 +15,7 @@ import { TallyoApiService } from '../../../tallyo-api.service';
 export class SignInComponent {
   private formBuilder = inject(FormBuilder);
   submitting = signal(false);
-  failed = signal(false);
+  failure = signal('');
 
   constructor(
     private readonly tallyoApiService: TallyoApiService,
@@ -38,7 +38,7 @@ export class SignInComponent {
       return;
     }
 
-    this.failed.set(false);
+    this.failure.set('');
     this.submitting.set(true);
     this.tallyoApiService
       .signIn(this.form.value)
@@ -48,7 +48,12 @@ export class SignInComponent {
           localStorage.setItem(tallyoLocalStorageKey, JSON.stringify(value));
           this.router.navigate(['/home']);
         },
-        error: () => this.failed.set(true),
+        error: (err) =>
+          this.failure.set(
+            err.status === 429
+              ? err.error.message
+              : 'Não foi possível entrar. Confira o e-mail e a senha e tente de novo.',
+          ),
       });
   }
 }

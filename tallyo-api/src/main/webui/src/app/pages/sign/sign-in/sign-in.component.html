@@ -31,10 +31,8 @@
       <p id="password-message" class="error">Digite a senha completa.</p>
     }
   </div>
-  @if (failed()) {
-    <p class="error" role="alert">
-      Não foi possível entrar. Confira o e-mail e a senha e tente de novo.
-    </p>
+  @if (failure(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
   }
   <button type="submit" class="button" [disabled]="submitting()">
     {{ submitting() ? "Entrando…" : "Entrar" }}
