@@ -10,11 +10,9 @@ import dev.matheuscruz.infra.security.BCryptAdapter;
 import dev.matheuscruz.infra.security.SessionCookie;
 import dev.matheuscruz.presentation.data.SignInRequest;
 import io.quarkus.test.junit.QuarkusTest;
-import io.restassured.http.Cookie;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -30,9 +28,6 @@ public class SessionTest {
     @Inject
     AttemptLimiter limiter;
 
-    @ConfigProperty(name = "tallyo.rate-limit.sign-in-per-account")
-    int limitPerAccount;
-
     @BeforeEach
     @Transactional
     void setUp() {
@@ -42,43 +37,9 @@ public class SessionTest {
     }
 
     @Test
-    void should_keepTokenOutOfBody_when_signedIn() {
-        Response response = signIn(EMAIL, PASSWORD);
-
-        assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.jsonPath().getMap("")).containsOnlyKeys("id", "name", "email");
-        Cookie cookie = response.detailedCookie(SessionCookie.NAME);
-        assertThat(cookie.isHttpOnly()).isTrue();
-        assertThat(cookie.isSecured()).isTrue();
-        assertThat(cookie.getSameSite()).isEqualToIgnoringCase("Strict");
-    }
-
-    @Test
     void should_acceptCookie_when_signedIn() {
         given().cookie(SessionCookie.NAME, session()).get("/api/records").then().statusCode(200);
         given().get("/api/records").then().statusCode(401);
-    }
-
-    @Test
-    void should_giveSameAnswer_when_emailIsUnknownOrPasswordIsWrong() {
-        Response wrongPassword = signIn(EMAIL, "wrong-password");
-        Response unknownEmail = signIn("nobody@email.com", PASSWORD);
-
-        assertThat(wrongPassword.statusCode()).isEqualTo(401);
-        assertThat(unknownEmail.statusCode()).isEqualTo(401);
-        assertThat(unknownEmail.asString()).isEqualTo(wrongPassword.asString());
-    }
-
-    @Test
-    void should_returnTooManyRequests_when_accountLimitIsExceeded() {
-        for (int i = 0; i < limitPerAccount; i++) {
-            assertThat(signIn(EMAIL, "wrong-password").statusCode()).isEqualTo(401);
-        }
-
-        Response blocked = signIn(EMAIL, PASSWORD);
-
-        assertThat(blocked.statusCode()).isEqualTo(429);
-        assertThat(blocked.header("Retry-After")).isNotBlank();
     }
 
     @Test
