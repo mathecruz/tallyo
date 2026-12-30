@@ -16,7 +16,11 @@ import io.quarkus.security.Authenticated;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
@@ -39,6 +43,13 @@ import org.jboss.resteasy.reactive.RestQuery;
 public class RecordResource {
 
     private static final String NEWEST_FIRST = " ORDER BY COALESCE(transactionDate, CAST(createdAt AS LocalDate)) DESC, createdAt DESC, id DESC";
+
+    static final int MAX_LIMIT = 100;
+
+    /**
+     * The offset of a page is {@code page * limit}, which has to fit in an int.
+     */
+    static final int MAX_PAGE = Integer.MAX_VALUE / MAX_LIMIT;
 
     static DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -82,11 +93,8 @@ public class RecordResource {
     }
 
     @GET
-    public Response getRecords(@RestQuery("page") String p, @RestQuery("limit") String l,
-            @RestQuery("category") Categories category) {
-
-        int page = Integer.parseInt(Optional.ofNullable(p).orElse("0"));
-        int limit = Integer.parseInt(Optional.ofNullable(l).orElse("10"));
+    public Response getRecords(@RestQuery @DefaultValue("0") @PositiveOrZero @Max(MAX_PAGE) int page,
+            @RestQuery @DefaultValue("10") @Positive @Max(MAX_LIMIT) int limit, @RestQuery Categories category) {
 
         String query = "userId = :userId";
         Parameters parameters = Parameters.with("userId", upn);

@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 public class RecordResourceTest {
@@ -257,6 +258,57 @@ public class RecordResourceTest {
         assertThat(response.items()).hasSize(10);
         assertThat(response.items().getFirst().description()).isEqualTo("Record 11");
         assertThat(response.totalRecords()).isEqualTo(11);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({ "page=-1,getRecords.page", "page=21474837,getRecords.page", "page=2147483647,getRecords.page",
+            "limit=0,getRecords.limit", "limit=-1,getRecords.limit", "limit=101,getRecords.limit",
+            "limit=2147483647,getRecords.limit" })
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return Bad Request when page or limit is out of range")
+    void should_returnBadRequest_when_pageOrLimitIsOutOfRange(String query, String invalidField) {
+        var response = given().when().get("/api/records?" + query);
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.jsonPath().getList("violations.field", String.class)).containsExactly(invalidField);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "page=abc", "page=1.5", "limit=abc", "limit=99999999999" })
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return Not Found when page or limit is not an integer")
+    void should_returnNotFound_when_pageOrLimitIsNotAnInteger(String query) {
+        given().when().get("/api/records?" + query).then().log().ifValidationFails().statusCode(404);
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return the first ten records when page and limit are empty")
+    void should_returnFirstTenRecords_when_pageAndLimitAreEmpty() {
+        IntStream.rangeClosed(1, 11)
+                .forEach(i -> persistRecord(USER_ID, "Record " + i, "1.00", Transactions.OUT, Categories.FIXED_COSTS));
+
+        var response = given().when().get("/api/records?page=&limit=").then().log().ifValidationFails().statusCode(200)
+                .extract().as(PageRecord.class);
+
+        assertThat(response.items()).hasSize(10);
+        assertThat(response.items().getFirst().description()).isEqualTo("Record 11");
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return an empty page when page and limit are the largest allowed")
+    void should_returnEmptyPage_when_pageAndLimitAreTheLargestAllowed() {
+        persistSample();
+
+        var response = getPage(21474836, 100);
+
+        assertThat(response.items()).isEmpty();
+        assertThat(response.totalRecords()).isEqualTo(4);
     }
 
     @Test
