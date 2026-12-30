@@ -22,9 +22,14 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @QuarkusTest
 public class RecordResourceTest {
@@ -105,6 +110,55 @@ public class RecordResourceTest {
     }
 
     @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return Not Found when the record to update does not exist")
+    void should_returnNotFound_when_recordToUpdateDoesNotExist() {
+        var request = new UpdateRecordRequest(new BigDecimal("99.90"), "Mercado", Transactions.OUT,
+                Categories.FIXED_COSTS, LocalDate.of(2025, 1, 15));
+
+        given().contentType("application/json").body(request).when().put("/api/records/" + Long.MAX_VALUE).then().log()
+                .ifValidationFails().statusCode(404);
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should use the general category when an expense is updated without category")
+    void should_useGeneralCategory_when_expenseIsUpdatedWithoutCategory() {
+        Long id = persistRecord(USER_ID);
+        var request = new UpdateRecordRequest(new BigDecimal("50.00"), "Mercado", Transactions.OUT, null,
+                LocalDate.of(2025, 1, 15));
+
+        given().contentType("application/json").body(request).when().put("/api/records/" + id).then().log()
+                .ifValidationFails().statusCode(204);
+
+        assertThat(findById(id).getCategory()).isEqualTo(Categories.GENERAL);
+    }
+
+    @ParameterizedTest(name = "amount={0}, description={1}, transaction={2}")
+    @CsvSource(value = { "NULL,Hacked,OUT", "-0.01,Hacked,OUT", "10.00,NULL,OUT", "10.00,'',OUT", "10.00,'   ',OUT",
+            "10.00,Hacked,NULL" }, nullValues = "NULL")
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return Bad Request and keep the record when a field is invalid on update")
+    void should_returnBadRequestAndKeepRecord_when_fieldIsInvalidOnUpdate(BigDecimal amount, String description,
+            Transactions transaction) {
+        Long id = persistRecord(USER_ID);
+        var request = new UpdateRecordRequest(amount, description, transaction, Categories.KNOWLEDGE,
+                LocalDate.of(2025, 1, 15));
+
+        given().contentType("application/json").body(request).when().put("/api/records/" + id).then().log()
+                .ifValidationFails().statusCode(400);
+
+        Record kept = findById(id);
+        assertThat(kept.getAmount()).isEqualByComparingTo("50.00");
+        assertThat(kept.getDescription()).isEqualTo("Mercado");
+        assertThat(kept.getCategory()).isEqualTo(Categories.FIXED_COSTS);
+        assertThat(kept.getTransactionDate()).isEqualTo(LocalDate.of(2024, 12, 31));
+    }
+
+    @Test
     @DisplayName("should return Unauthorized when user is not authenticated")
     void should_returnUnauthorized_when_userIsNotAuthenticated() {
         var request = new UpdateRecordRequest(new BigDecimal("99.90"), "Mercado", Transactions.OUT,
@@ -112,6 +166,124 @@ public class RecordResourceTest {
 
         given().contentType("application/json").body(request).when().put("/api/records/1").then().log()
                 .ifValidationFails().statusCode(401);
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({ "GET,/api/records", "POST,/api/records", "DELETE,/api/records/1" })
+    @DisplayName("should return Unauthorized when the request has no session")
+    void should_returnUnauthorized_when_requestHasNoSession(String method, String path) {
+        given().contentType("application/json").when().request(method, path).then().log().ifValidationFails()
+                .statusCode(401);
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return every field of the record when records are listed")
+    void should_returnEveryField_when_recordsAreListed() {
+        Long id = persistRecord(USER_ID);
+
+        RecordItemResponse item = getRecords("").items().getFirst();
+
+        assertThat(item.id()).isEqualTo(id);
+        assertThat(item.amount()).isEqualByComparingTo("50.00");
+        assertThat(item.description()).isEqualTo("Mercado");
+        assertThat(item.transaction()).isEqualTo("OUT");
+        assertThat(item.category()).isEqualTo("FIXED_COSTS");
+        assertThat(item.createdAt()).isEqualTo(
+                findById(id).getCreatedAt().atZone(Record.ZONE).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return an empty page when only another user has records")
+    void should_returnEmptyPage_when_onlyAnotherUserHasRecords() {
+        persistRecord(OTHER_USER_ID);
+
+        var response = getRecords("");
+
+        assertThat(response.items()).isEmpty();
+        assertThat(response.totalRecords()).isZero();
+        assertThat(response.totalExpenses()).isEqualByComparingTo("0");
+        assertThat(response.totalIn()).isEqualByComparingTo("0");
+        assertThat(response.expensesByCategory()).isEmpty();
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return the totals of the signed-in user when another user has records")
+    void should_returnTotalsOfSignedInUser_when_anotherUserHasRecords() {
+        persistSample();
+
+        var response = getRecords("");
+
+        assertThat(response.totalRecords()).isEqualTo(4);
+        assertThat(response.totalIn()).isEqualByComparingTo("1000");
+        assertThat(response.totalExpenses()).isEqualByComparingTo("530");
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return the requested page when page and limit are provided")
+    void should_returnRequestedPage_when_pageAndLimitAreProvided() {
+        persistSample();
+
+        var first = getPage(0, 2);
+        var second = getPage(1, 2);
+        var beyondTheEnd = getPage(2, 2);
+
+        assertThat(first.items()).extracting(RecordItemResponse::description).containsExactly("Energy", "Cinema");
+        assertThat(second.items()).extracting(RecordItemResponse::description).containsExactly("Rent", "Salary");
+        assertThat(beyondTheEnd.items()).isEmpty();
+        assertThat(List.of(first, second, beyondTheEnd)).extracting(PageRecord::totalRecords).containsOnly(4L);
+        assertThat(List.of(first, second, beyondTheEnd)).extracting(page -> page.totalExpenses().intValue())
+                .containsOnly(530);
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return the first ten records when page and limit are missing")
+    void should_returnFirstTenRecords_when_pageAndLimitAreMissing() {
+        IntStream.rangeClosed(1, 11)
+                .forEach(i -> persistRecord(USER_ID, "Record " + i, "1.00", Transactions.OUT, Categories.FIXED_COSTS));
+
+        var response = given().when().get("/api/records").then().log().ifValidationFails().statusCode(200).extract()
+                .as(PageRecord.class);
+
+        assertThat(response.items()).hasSize(10);
+        assertThat(response.items().getFirst().description()).isEqualTo("Record 11");
+        assertThat(response.totalRecords()).isEqualTo(11);
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return no records when the category has no expenses")
+    void should_returnNoRecords_when_categoryHasNoExpenses() {
+        persistSample();
+
+        var response = getRecords("&category=KNOWLEDGE");
+
+        assertThat(response.items()).isEmpty();
+        assertThat(response.totalRecords()).isZero();
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should leave income out when category is provided")
+    void should_leaveIncomeOut_when_categoryIsProvided() {
+        persistSample();
+
+        var response = getRecords("&category=NONE");
+
+        assertThat(response.items()).isEmpty();
+        assertThat(response.totalRecords()).isZero();
+        assertThat(response.totalIn()).isEqualByComparingTo("1000");
     }
 
     @Test
@@ -225,9 +397,137 @@ public class RecordResourceTest {
                 .ifValidationFails().statusCode(400);
     }
 
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return the location of the record when it is created")
+    void should_returnLocationOfRecord_when_itIsCreated() {
+        var request = new CreateRecordRequest(new BigDecimal("45.90"), "Feira", Transactions.OUT, Categories.COMFORT,
+                LocalDate.of(2025, 1, 15));
+
+        String location = given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(201).extract().header("Location");
+
+        assertThat(location).endsWith("/api/records/" + allRecords().getFirst().getId());
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should use the general category when an expense is created without category")
+    void should_useGeneralCategory_when_expenseIsCreatedWithoutCategory() {
+        var request = new CreateRecordRequest(new BigDecimal("45.90"), "Feira", Transactions.OUT, null, null);
+
+        given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(201);
+
+        assertThat(allRecords().getFirst().getCategory()).isEqualTo(Categories.GENERAL);
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should ignore the category when an income is created with one")
+    void should_ignoreCategory_when_incomeIsCreatedWithOne() {
+        var request = new CreateRecordRequest(new BigDecimal("1000.00"), "Salário", Transactions.IN, Categories.COMFORT,
+                null);
+
+        given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(201);
+
+        assertThat(allRecords().getFirst().getCategory()).isEqualTo(Categories.NONE);
+    }
+
+    @ParameterizedTest(name = "amount={0}, description={1}, transaction={2}")
+    @CsvSource(value = { "-0.01,Feira,OUT", "10.00,NULL,OUT", "10.00,'',OUT", "10.00,'   ',OUT",
+            "10.00,Feira,NULL" }, nullValues = "NULL")
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return Bad Request and create nothing when a field is invalid on creation")
+    void should_returnBadRequestAndCreateNothing_when_fieldIsInvalidOnCreation(BigDecimal amount, String description,
+            Transactions transaction) {
+        var request = new CreateRecordRequest(amount, description, transaction, Categories.COMFORT, null);
+
+        given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(400);
+
+        assertThat(allRecords()).isEmpty();
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return Bad Request when description is longer than 255 characters")
+    void should_returnBadRequest_when_descriptionIsLongerThan255Characters() {
+        var request = new CreateRecordRequest(new BigDecimal("45.90"), "a".repeat(256), Transactions.OUT,
+                Categories.COMFORT, null);
+
+        given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(400);
+
+        assertThat(allRecords()).isEmpty();
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return Bad Request when transaction is unknown")
+    void should_returnBadRequest_when_transactionIsUnknown() {
+        String request = """
+                {"amount": 45.90, "description": "Feira", "transaction": "TRANSFER"}
+                """;
+
+        given().contentType("application/json").body(request).when().post("/api/records").then().log()
+                .ifValidationFails().statusCode(400);
+
+        assertThat(allRecords()).isEmpty();
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should delete the record when it belongs to the signed-in user")
+    void should_deleteRecord_when_itBelongsToSignedInUser() {
+        Long id = persistRecord(USER_ID);
+        Long kept = persistRecord(USER_ID);
+
+        given().when().delete("/api/records/" + id).then().log().ifValidationFails().statusCode(204);
+
+        assertThat(allRecords()).extracting(Record::getId).containsExactly(kept);
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should keep the record when it belongs to another user")
+    void should_keepRecord_when_itBelongsToAnotherUser() {
+        Long id = persistRecord(OTHER_USER_ID);
+
+        given().when().delete("/api/records/" + id).then().log().ifValidationFails().statusCode(204);
+
+        assertThat(findById(id)).isNotNull();
+    }
+
+    @Test
+    @TestSecurity(user = USER_ID)
+    @JwtSecurity(claims = @Claim(key = "upn", value = USER_ID))
+    @DisplayName("should return No Content when the record to delete does not exist")
+    void should_returnNoContent_when_recordToDeleteDoesNotExist() {
+        Long kept = persistRecord(USER_ID);
+
+        given().when().delete("/api/records/" + Long.MAX_VALUE).then().log().ifValidationFails().statusCode(204);
+
+        assertThat(findById(kept)).isNotNull();
+    }
+
     private PageRecord getRecords(String filter) {
         return given().when().get("/api/records?page=0&limit=10" + filter).then().log().ifValidationFails()
                 .statusCode(200).extract().as(PageRecord.class);
+    }
+
+    private PageRecord getPage(int page, int limit) {
+        return given().queryParam("page", page).queryParam("limit", limit).when().get("/api/records").then().log()
+                .ifValidationFails().statusCode(200).extract().as(PageRecord.class);
     }
 
     private void persistSample() {
@@ -255,5 +555,9 @@ public class RecordResourceTest {
 
     private Record findById(Long id) {
         return QuarkusTransaction.requiringNew().call(() -> recordRepository.findById(id));
+    }
+
+    private List<Record> allRecords() {
+        return QuarkusTransaction.requiringNew().call(() -> recordRepository.listAll());
     }
 }
